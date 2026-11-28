@@ -2,10 +2,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Repeat, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchHorarios, fetchModalidades, fetchOcupacao, qk, type Horario } from "@/lib/queries";
-import { formatDateLong, formatHora } from "@/lib/format";
+import { formatDateLong, formatHora, todayISO } from "@/lib/format";
 import { AdminGuard } from "@/components/AdminGuard";
 import { EmptyState, PageTitle } from "@/components/AppShell";
 import { RecordDialog, type FieldSpec } from "@/components/RecordDialog";
@@ -60,7 +60,7 @@ function AdminHorarios() {
   });
   const { data: horarios = [], isLoading } = useQuery({
     queryKey: [...qk.horarios, "admin"],
-    queryFn: () => fetchHorarios(false),
+    queryFn: () => fetchHorarios(true),
   });
   const { data: ocupacao } = useQuery({ queryKey: ["ocupacao"], queryFn: fetchOcupacao });
 
@@ -149,12 +149,18 @@ function AdminHorarios() {
         eyebrow="Administração"
         title="Horários"
         action={
+          <div className="flex gap-2">
+          <RecorrenciaDialog
+            modalidades={modalidades.map((m) => ({ value: m.id, label: m.nome }))}
+            onSubmit={(payload) => criarVarias.mutateAsync(payload)}
+          />
           <NovaAulaDialog
             modalidades={modalidades.map((m) => ({ value: m.id, label: m.nome }))}
             checarConflitos={(data, horario) => conflitosDe(data, horario)}
             onConflito={setConflitos}
             onSubmit={(payload) => criarVarias.mutateAsync(payload)}
           />
+          </div>
         }
       />
 
@@ -435,6 +441,335 @@ function NovaAulaDialog({
           <DialogFooter>
             <Button type="submit" disabled={busy} className="w-full">
               {busy ? "Salvando…" : "Criar aulas"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ───────────────────────── Recorrência ───────────────────────── */
+
+const REPETICOES = [
+  { dias: 1, label: "Todo dia" },
+  { dias: 2, label: "A cada 2 dias" },
+  { dias: 3, label: "A cada 3 dias" },
+] as const;
+
+/** Limite de segurança para não gerar centenas de aulas por engano. */
+const MAX_DIAS_PERIODO = 92;
+
+function somarDias(iso: string, dias: number) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(a, m - 1, d + dias));
+  return dt.toISOString().slice(0, 10);
+}
+
+function diasEntre(inicio: string, fim: string) {
+  return Math.round((Date.parse(`${fim}T00:00:00Z`) - Date.parse(`${inicio}T00:00:00Z`)) / 86400000);
+}
+
+/** Datas da série: começa no início e pula de N em N dias até o fim (inclusive). */
+function datasDaSerie(inicio: string, fim: string, intervalo: number) {
+  const datas: string[] = [];
+  if (!inicio || !fim || fim < inicio) return datas;
+  for (let d = inicio; d <= fim; d = somarDias(d, intervalo)) datas.push(d);
+  return datas;
+}
+
+function RecorrenciaDialog({
+  modalidades,
+  onSubmit,
+}: {
+  modalidades: { value: string; label: string }[];
+  onSubmit: (payload: Record<string, any>[]) => Promise<void>;
+}) {
+  const hoje = todayISO();
+  const inicial = () => ({
+    modalidade_id: "",
+    intervalo: 1,
+    inicio: hoje,
+    fim: somarDias(hoje, 29),
+    horarios: [""],
+    instrutor: "Equipe WBC",
+    limite_vagas: 10,
+    observacoes: "",
+  });
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [maisOpcoes, setMaisOpcoes] = useState(false);
+  const [form, setForm] = useState(inicial);
+
+  // LPO e Híbrido primeiro, depois as demais modalidades.
+  const ordem = (nome: string) => {
+    const n = nome.toLowerCase();
+    return n === "lpo" ? 0 : n.startsWith("h") && n.includes("brido") ? 1 : 2;
+  };
+  const tipos = [...modalidades].sort((a, b) => ordem(a.label) - ordem(b.label));
+
+  const horariosValidos = [...new Set(form.horarios.filter(Boolean))].sort();
+  const datas = datasDaSerie(form.inicio, form.fim, form.intervalo);
+  const total = datas.length * horariosValidos.length;
+  const periodoLongo = form.inicio && form.fim && diasEntre(form.inicio, form.fim) > MAX_DIAS_PERIODO;
+
+  function set<K extends keyof ReturnType<typeof inicial>>(k: K, v: ReturnType<typeof inicial>[K]) {
+    setForm((f) => ({ ...f, [k]: v }));
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.modalidade_id) return toast.error("Escolha o tipo da aula.");
+    if (horariosValidos.length === 0) return toast.error("Informe ao menos um horário.");
+    if (form.fim < form.inicio) return toast.error("A data final é antes da data de início.");
+    if (form.inicio < hoje) return toast.error("A série não pode começar no passado.");
+    if (periodoLongo) return toast.error(`O período máximo é de ${MAX_DIAS_PERIODO} dias.`);
+
+    setBusy(true);
+    try {
+      // Pula dia/horário que já tem aula (de qualquer tipo) para não criar choque.
+      const { data: existentes, error } = await supabase
+        .from("horarios")
+        .select("data, horario")
+        .gte("data", form.inicio)
+        .lte("data", form.fim)
+        .eq("cancelada", false);
+      if (error) {
+        toast.error("Não foi possível conferir as aulas já cadastradas.");
+        return;
+      }
+      const ocupados = new Set((existentes ?? []).map((h) => `${h.data} ${formatHora(h.horario)}`));
+
+      const payload: Record<string, any>[] = [];
+      let pulados = 0;
+      for (const data of datas) {
+        for (const horario of horariosValidos) {
+          if (ocupados.has(`${data} ${formatHora(horario)}`)) {
+            pulados++;
+            continue;
+          }
+          payload.push({
+            modalidade_id: form.modalidade_id,
+            instrutor: form.instrutor.trim() || "Equipe WBC",
+            horario,
+            limite_vagas: Number(form.limite_vagas) || 1,
+            observacoes: form.observacoes.trim() || null,
+            data,
+          });
+        }
+      }
+      if (payload.length === 0) {
+        toast.error("Todos esses dias e horários já têm aula cadastrada.");
+        return;
+      }
+      for (let i = 0; i < payload.length; i += 300) {
+        await onSubmit(payload.slice(i, i + 300));
+      }
+      if (pulados > 0) {
+        toast.info(`${pulados} ${pulados === 1 ? "horário já tinha" : "horários já tinham"} aula e ${pulados === 1 ? "foi pulado" : "foram pulados"}.`);
+      }
+      setOpen(false);
+    } catch {
+      // O erro já foi mostrado pela mutação (criarVarias.onError).
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const chip = (ativo: boolean) =>
+    `h-10 rounded-md border px-3 text-sm transition-colors ${
+      ativo
+        ? "border-primary bg-primary text-primary-foreground"
+        : "border-border bg-background text-foreground hover:border-primary/60"
+    }`;
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o);
+        if (o) {
+          setForm(inicial());
+          setMaisOpcoes(false);
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline">
+          <Repeat className="size-4" /> Recorrente
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="font-display text-2xl">Aulas recorrentes</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <fieldset className="space-y-1.5">
+            <legend className="mb-1.5 text-sm font-medium">Tipo da aula</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {tipos.map((m) => (
+                <button
+                  key={m.value}
+                  type="button"
+                  aria-pressed={form.modalidade_id === m.value}
+                  className={chip(form.modalidade_id === m.value)}
+                  onClick={() => set("modalidade_id", m.value)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="space-y-1.5">
+            <legend className="mb-1.5 text-sm font-medium">Repetição</legend>
+            <div className="grid grid-cols-3 gap-2">
+              {REPETICOES.map((r) => (
+                <button
+                  key={r.dias}
+                  type="button"
+                  aria-pressed={form.intervalo === r.dias}
+                  className={chip(form.intervalo === r.dias)}
+                  onClick={() => set("intervalo", r.dias)}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="rc-ini">Começa em</Label>
+              <Input
+                id="rc-ini"
+                type="date"
+                required
+                min={hoje}
+                value={form.inicio}
+                onChange={(e) => set("inicio", e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="rc-fim">Até</Label>
+              <Input
+                id="rc-fim"
+                type="date"
+                required
+                min={form.inicio || hoje}
+                value={form.fim}
+                onChange={(e) => set("fim", e.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Horários das aulas</Label>
+            <div className="space-y-2">
+              {form.horarios.map((h, i) => (
+                <div key={i} className="flex gap-2">
+                  <Input
+                    type="time"
+                    aria-label={`Horário ${i + 1}`}
+                    value={h}
+                    onChange={(e) =>
+                      set(
+                        "horarios",
+                        form.horarios.map((x, j) => (j === i ? e.target.value : x)),
+                      )
+                    }
+                  />
+                  {form.horarios.length > 1 && (
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Remover horário ${i + 1}`}
+                      onClick={() =>
+                        set(
+                          "horarios",
+                          form.horarios.filter((_, j) => j !== i),
+                        )
+                      }
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => set("horarios", [...form.horarios, ""])}
+            >
+              <Plus className="size-4" /> Adicionar horário
+            </Button>
+          </div>
+
+          <button
+            type="button"
+            className="text-xs text-primary underline-offset-2 hover:underline"
+            onClick={() => setMaisOpcoes((v) => !v)}
+          >
+            {maisOpcoes ? "Ocultar opções" : "Instrutor, vagas e observações"}
+          </button>
+          {maisOpcoes && (
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="rc-inst">Instrutor</Label>
+                <Input
+                  id="rc-inst"
+                  maxLength={80}
+                  value={form.instrutor}
+                  onChange={(e) => set("instrutor", e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rc-vagas">Limite de vagas</Label>
+                <Input
+                  id="rc-vagas"
+                  type="number"
+                  min={1}
+                  value={form.limite_vagas}
+                  onChange={(e) => set("limite_vagas", Number(e.target.value))}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rc-obs">Observações</Label>
+                <Textarea
+                  id="rc-obs"
+                  rows={2}
+                  value={form.observacoes}
+                  onChange={(e) => set("observacoes", e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-md border border-border px-3 py-2 text-xs text-muted-foreground">
+            {periodoLongo ? (
+              <span className="text-destructive">
+                Período maior que {MAX_DIAS_PERIODO} dias. Diminua a data final.
+              </span>
+            ) : total > 0 ? (
+              <>
+                <strong className="text-foreground">{total} aulas</strong> · {datas.length}{" "}
+                {datas.length === 1 ? "dia" : "dias"} × {horariosValidos.length}{" "}
+                {horariosValidos.length === 1 ? "horário" : "horários"}
+                {datas.length > 0 && (
+                  <> · de {formatDateLong(datas[0])} a {formatDateLong(datas[datas.length - 1])}</>
+                )}
+              </>
+            ) : (
+              "Informe o período e ao menos um horário para ver quantas aulas serão criadas."
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button type="submit" disabled={busy || total === 0 || !!periodoLongo} className="w-full">
+              {busy ? "Criando…" : total > 0 ? `Criar ${total} aulas` : "Criar aulas"}
             </Button>
           </DialogFooter>
         </form>
