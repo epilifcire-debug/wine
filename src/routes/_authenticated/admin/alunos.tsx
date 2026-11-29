@@ -369,7 +369,7 @@ function AdminAlunos() {
       {isAdmin && numeros && (
         <div className="surface-panel mb-4 grid grid-cols-2 gap-3 px-4 py-3 text-xs sm:grid-cols-5">
           {[
-            ["Total de fichas", numeros.total],
+            ["Fichas ativas", numeros.total],
             ["Sem plano", numeros.semPlano],
             ["Sem conta vinculada", numeros.semUserId],
             ["Contas sem ficha", numeros.contasSemFicha],

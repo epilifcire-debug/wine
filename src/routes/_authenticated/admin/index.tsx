@@ -85,10 +85,11 @@ function AdminDashboard() {
     queryFn: () => fetchDemandaListaEspera(diasAtrasISO(30)),
   });
 
-  const lista = alunos as any[];
+  // Fichas inativas ficam fora de todos os indicadores (só aparecem na aba Inativos).
+  const lista = (alunos as any[]).filter((a) => a.ativo !== false);
   const st = (a: any) => statusContrato(contratoPorAluno.get(a.id));
   const totalAlunos = lista.length;
-  const ativos = lista.filter((a) => a.ativo !== false && st(a) === "ativo").length;
+  const ativos = lista.filter((a) => st(a) === "ativo").length;
   const semPlano = lista.filter((a) => {
     const s = st(a);
     return !a.plano_id && (!s || s === "cancelado");
@@ -152,7 +153,7 @@ function AdminDashboard() {
       <section>
         <p className="eyebrow mb-2">Alunos</p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Stat label="Total de alunos" valor={totalAlunos} filtro="todos" />
+          <Stat label="Alunos (fichas ativas)" valor={totalAlunos} filtro="todos" />
           <Stat label="Alunos ativos" valor={ativos} filtro="ativos" />
           <Stat label="Sem plano" valor={semPlano} filtro="sem_plano" />
           <Stat label="Próximos do vencimento" valor={proximos} filtro="proximo_vencimento" />

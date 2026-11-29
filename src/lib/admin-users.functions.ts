@@ -303,7 +303,7 @@ export const relatorioAlunos = createServerFn({ method: "GET" })
 
     const [{ data: users }, { data: alunos }, { data: roles }] = await Promise.all([
       supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 }),
-      supabaseAdmin.from("alunos").select("id, user_id, email, telefone, plano_id"),
+      supabaseAdmin.from("alunos").select("id, user_id, email, telefone, plano_id, ativo"),
       supabaseAdmin.from("user_roles").select("user_id, role"),
     ]);
 
@@ -317,9 +317,11 @@ export const relatorioAlunos = createServerFn({ method: "GET" })
     const emailMaster = (users?.users ?? []).find(
       (u) => (u.email ?? "").toLowerCase() === ADMIN_MASTER_EMAIL,
     )?.id;
-    // Fichas de admin e professor não contam como aluno.
+    // Fichas de admin e professor não contam como aluno; inativas também ficam de fora.
     const lista = todas.filter(
-      (a) => !a.user_id || (!admins.has(a.user_id) && a.user_id !== emailMaster),
+      (a) =>
+        a.ativo !== false &&
+        (!a.user_id || (!admins.has(a.user_id) && a.user_id !== emailMaster)),
     );
 
     const chaves = new Map<string, number>();
