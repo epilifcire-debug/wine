@@ -43,7 +43,7 @@ export const Route = createFileRoute("/_authenticated/admin/horarios")({
   head: () => ({
     meta: [
       { title: "Gestão de horários — Wine Barbell Club" },
-      { name: "description", content: "Crie aulas com modalidade, instrutor, data, hora e vagas." },
+      { name: "description", content: "Crie aulas com modalidade, professor, data, hora e vagas." },
       { property: "og:title", content: "Gestão de horários — Wine Barbell Club" },
       { property: "og:description", content: "CRUD das turmas e horários do estúdio." },
       { property: "og:type", content: "website" },
@@ -72,7 +72,7 @@ function AdminHorarios() {
       required: true,
       options: modalidades.map((m) => ({ value: m.id, label: m.nome })),
     },
-    { name: "instrutor", label: "Instrutor (texto livre)", required: true, maxLength: 80 },
+    { name: "instrutor", label: "Professor (texto livre)", required: true, maxLength: 80 },
     { name: "data", label: "Data", type: "date", required: true },
     { name: "horario", label: "Horário", type: "time", required: true },
     { name: "limite_vagas", label: "Limite de vagas", type: "number", required: true },
@@ -375,7 +375,7 @@ function NovaAulaDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="na-inst">Instrutor</Label>
+            <Label htmlFor="na-inst">Professor</Label>
             <Input
               id="na-inst"
               required
@@ -713,12 +713,12 @@ function RecorrenciaDialog({
             className="text-xs text-primary underline-offset-2 hover:underline"
             onClick={() => setMaisOpcoes((v) => !v)}
           >
-            {maisOpcoes ? "Ocultar opções" : "Instrutor, vagas e observações"}
+            {maisOpcoes ? "Ocultar opções" : "Professor, vagas e observações"}
           </button>
           {maisOpcoes && (
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <Label htmlFor="rc-inst">Instrutor</Label>
+                <Label htmlFor="rc-inst">Professor</Label>
                 <Input
                   id="rc-inst"
                   maxLength={80}
