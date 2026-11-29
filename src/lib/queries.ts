@@ -70,6 +70,7 @@ export type Plano = {
 export const qk = {
   planos: ["planos"] as const,
   eventos: ["eventos"] as const,
+  eventosOcupacao: ["eventos-ocupacao"] as const,
   modalidades: ["modalidades"] as const,
   modalidade: (id: string) => ["modalidades", id] as const,
   horarios: ["horarios"] as const,
@@ -516,8 +517,43 @@ export type Evento = {
   horario: string | null;
   local: string | null;
   publicado: boolean;
+  /** Vagas do evento; null = sem limite. */
+  limite_vagas?: number | null;
+  inscricoes_abertas?: boolean;
   created_at: string;
 };
+
+/** Vagas ocupadas (inscrições confirmadas) por evento. */
+export async function fetchEventosOcupacao() {
+  const { data, error } = await supabase.rpc("eventos_ocupacao" as never);
+  if (error) throw error;
+  return new Map(
+    ((data ?? []) as { evento_id: string; inscritos: number }[]).map((r) => [r.evento_id, r.inscritos]),
+  );
+}
+
+/** IDs dos eventos em que o aluno está inscrito. */
+export async function fetchMinhasInscricoesEventos(alunoId?: string) {
+  if (!alunoId) return new Set<string>();
+  const { data, error } = await supabase
+    .from("evento_inscricoes" as never)
+    .select("evento_id")
+    .eq("aluno_id", alunoId)
+    .eq("status", "confirmada");
+  if (error) throw error;
+  return new Set(((data ?? []) as { evento_id: string }[]).map((r) => r.evento_id));
+}
+
+/** Mensagem amigável para os erros de inscrição em evento. */
+export function erroInscricaoEvento(e: unknown) {
+  const msg = e instanceof Error ? e.message : String((e as any)?.message ?? e ?? "");
+  if (msg.includes("EVENT_FULL")) return "As vagas deste evento esgotaram.";
+  if (msg.includes("EVENT_CLOSED")) return "As inscrições deste evento estão encerradas.";
+  if (msg.includes("EVENT_PAST")) return "Este evento já aconteceu.";
+  if (msg.includes("EVENT_STUDENT_INACTIVE")) return "Sua ficha está inativa. Fale com o estúdio.";
+  if (msg.includes("EVENT_STUDENT_ONLY")) return "Apenas alunos podem se inscrever em eventos.";
+  return "Não foi possível concluir. Tente de novo.";
+}
 
 /** Eventos visíveis: alunos recebem apenas os publicados (regra aplicada no banco). */
 export async function fetchEventos() {

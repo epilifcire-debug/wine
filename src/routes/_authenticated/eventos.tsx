@@ -1,8 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useEffect, useState } from "react";
-import { CalendarDays, Clock, MapPin } from "lucide-react";
-import { fetchEventos, qk, signedAvatar, type Evento } from "@/lib/queries";
+import { CalendarDays, Clock, MapPin, Users } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth";
+import {
+  erroInscricaoEvento,
+  fetchEventos,
+  fetchEventosOcupacao,
+  fetchMinhasInscricoesEventos,
+  qk,
+  signedAvatar,
+  type Evento,
+} from "@/lib/queries";
+import { Button } from "@/components/ui/button";
 import { formatDateBR, formatHora, todayISO } from "@/lib/format";
 import { EmptyState, PageTitle } from "@/components/AppShell";
 
@@ -38,7 +50,28 @@ export function EventoImagem({ path, alt }: { path?: string | null; alt: string 
   return <img src={url} alt={alt} loading="lazy" className="h-40 w-full object-cover" />;
 }
 
-function EventoCard({ evento, passado }: { evento: Evento; passado?: boolean }) {
+type Inscricao = {
+  inscritos: number;
+  inscrito: boolean;
+  podeInscrever: boolean;
+  ocupado: boolean;
+  onInscrever: () => void;
+  onCancelar: () => void;
+};
+
+function EventoCard({
+  evento,
+  passado,
+  inscricao,
+}: {
+  evento: Evento;
+  passado?: boolean;
+  inscricao?: Inscricao;
+}) {
+  const limite = evento.limite_vagas ?? null;
+  const restantes = limite != null && inscricao ? Math.max(limite - inscricao.inscritos, 0) : null;
+  const esgotado = restantes === 0 && !inscricao?.inscrito;
+  const encerradas = evento.inscricoes_abertas === false;
   return (
     <article
       className={`surface-panel overflow-hidden ${passado ? "opacity-70" : ""}`}
@@ -69,13 +102,88 @@ function EventoCard({ evento, passado }: { evento: Evento; passado?: boolean }) 
             {evento.informacoes}
           </p>
         )}
+
+        {!passado && inscricao && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Users className="size-3.5 text-primary" />
+              {limite == null ? (
+                <>{inscricao.inscritos} inscrito{inscricao.inscritos === 1 ? "" : "s"} · vagas livres</>
+              ) : (
+                <span className={restantes !== null && restantes <= 3 ? "text-primary" : undefined}>
+                  {inscricao.inscritos}/{limite} · {restantes} vaga{restantes === 1 ? "" : "s"}
+                </span>
+              )}
+            </span>
+            {inscricao.inscrito ? (
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-primary">Você está inscrito</span>
+                <Button size="sm" variant="outline" disabled={inscricao.ocupado} onClick={inscricao.onCancelar}>
+                  Cancelar inscrição
+                </Button>
+              </div>
+            ) : (
+              <Button
+                size="sm"
+                disabled={!inscricao.podeInscrever || esgotado || encerradas || inscricao.ocupado}
+                onClick={inscricao.onInscrever}
+              >
+                {encerradas ? "Inscrições encerradas" : esgotado ? "Esgotado" : "Inscrever-se"}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </article>
   );
 }
 
 function Eventos() {
+  const qc = useQueryClient();
+  const { aluno, isAdmin, isProfessor } = useAuth();
   const { data = [], isLoading } = useQuery({ queryKey: qk.eventos, queryFn: fetchEventos });
+  const { data: ocupacao } = useQuery({
+    queryKey: qk.eventosOcupacao,
+    queryFn: fetchEventosOcupacao,
+    refetchInterval: 20000,
+  });
+  const { data: minhas } = useQuery({
+    queryKey: ["minhas-inscricoes-eventos", aluno?.id],
+    queryFn: () => fetchMinhasInscricoesEventos(aluno?.id),
+    enabled: Boolean(aluno?.id),
+  });
+  const podeInscrever = Boolean(aluno?.id) && !isAdmin && !isProfessor;
+
+  const atualizar = () => {
+    qc.invalidateQueries({ queryKey: qk.eventosOcupacao });
+    qc.invalidateQueries({ queryKey: ["minhas-inscricoes-eventos"] });
+  };
+  const inscrever = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.rpc("inscrever_evento" as never, { p_evento_id: id } as never);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Inscrição confirmada!");
+      atualizar();
+    },
+    onError: (e) => {
+      toast.error(erroInscricaoEvento(e));
+      atualizar();
+    },
+  });
+  const cancelar = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.rpc("cancelar_inscricao_evento" as never, { p_evento_id: id } as never);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Inscrição cancelada.");
+      atualizar();
+    },
+    onError: (e) => toast.error(erroInscricaoEvento(e)),
+  });
+  const ocupado = inscrever.isPending || cancelar.isPending;
   const hoje = todayISO();
   const publicados = data.filter((e) => e.publicado);
   const proximos = publicados
@@ -98,7 +206,20 @@ function Eventos() {
             {proximos.length === 0 ? (
               <EmptyState>Nenhum evento programado.</EmptyState>
             ) : (
-              proximos.map((e) => <EventoCard key={e.id} evento={e} />)
+              proximos.map((e) => (
+                <EventoCard
+                  key={e.id}
+                  evento={e}
+                  inscricao={{
+                    inscritos: ocupacao?.get(e.id) ?? 0,
+                    inscrito: minhas?.has(e.id) ?? false,
+                    podeInscrever,
+                    ocupado,
+                    onInscrever: () => inscrever.mutate(e.id),
+                    onCancelar: () => cancelar.mutate(e.id),
+                  }}
+                />
+              ))
             )}
           </section>
 
