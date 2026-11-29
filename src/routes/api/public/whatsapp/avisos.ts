@@ -8,7 +8,8 @@ const JANELA_HORAS = 72
 const marcarSchema = z.object({ id: z.string().uuid() })
 
 /**
- * Avisos para a administração (novo cadastro / plano escolhido).
+ * Avisos do bot: novo cadastro e plano escolhido (administração + aluno)
+ * e plano confirmado (só o aluno).
  * GET: pendentes + números de destino. POST {id}: marca como enviado (409 se já estava).
  */
 export const Route = createFileRoute('/api/public/whatsapp/avisos')({
@@ -33,7 +34,7 @@ export const Route = createFileRoute('/api/public/whatsapp/avisos')({
         const desde = new Date(Date.now() - JANELA_HORAS * 3600_000).toISOString()
         const { data, error } = await supabaseAdmin
           .from('whatsapp_avisos_admin' as never)
-          .select('id, tipo, aluno_id, nome, telefone, plano, valor_centavos, criado_em')
+          .select('id, tipo, aluno_id, nome, telefone, plano, valor_centavos, data_inicio, data_fim, criado_em')
           .is('enviado_em', null)
           .gte('criado_em', desde)
           .order('criado_em', { ascending: true })
@@ -42,12 +43,14 @@ export const Route = createFileRoute('/api/public/whatsapp/avisos')({
 
         const avisos = (data ?? []) as Array<{
           id: string
-          tipo: 'novo_cadastro' | 'plano_escolhido'
+          tipo: 'novo_cadastro' | 'plano_escolhido' | 'plano_confirmado'
           aluno_id: string | null
           nome: string | null
           telefone: string | null
           plano: string | null
           valor_centavos: number | null
+          data_inicio: string | null
+          data_fim: string | null
           criado_em: string
         }>
 
@@ -79,6 +82,8 @@ export const Route = createFileRoute('/api/public/whatsapp/avisos')({
               whatsapp_optin: al?.whatsapp_optin !== false,
               plano: a.plano,
               valor_centavos: a.valor_centavos,
+              data_inicio: a.data_inicio,
+              data_fim: a.data_fim,
               criado_em: a.criado_em,
             }
           }),
