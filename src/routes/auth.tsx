@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
+import { erroTelefone, maskTelefone, telefoneValido } from "@/lib/format";
 import { cadastrarConta, entrarComUsuario } from "@/lib/auth-usuario.functions";
 
 export const Route = createFileRoute("/auth")({
@@ -38,6 +39,7 @@ function AuthPage() {
   const [senha, setSenha] = useState("");
   const [nome, setNome] = useState("");
   const [usuario, setUsuario] = useState("");
+  const [telefone, setTelefone] = useState("");
   const loginUsuario = useServerFn(entrarComUsuario);
   const cadastrar = useServerFn(cadastrarConta);
   const [busy, setBusy] = useState(false);
@@ -84,8 +86,11 @@ function AuthPage() {
         }
         navigate({ to: "/app", replace: true });
       } else if (mode === "signup") {
+        if (!telefoneValido(telefone)) {
+          throw new Error(erroTelefone(telefone) ?? "Informe seu WhatsApp com DDD.");
+        }
         const sessao = await cadastrar({
-          data: { nome, usuario, email: email.trim(), senha },
+          data: { nome, usuario, email: email.trim(), telefone, senha },
         });
         const { error } = await supabase.auth.setSession(sessao);
         if (error) throw error;
@@ -201,6 +206,25 @@ function AuthPage() {
                     placeholder="ex.: joao.silva"
                   />
                   <p className="text-[11px] text-muted-foreground">Use para entrar. Letras, números, ponto ou _.</p>
+                </div>
+              )}
+              {mode === "signup" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="telefone">WhatsApp</Label>
+                  <Input
+                    id="telefone"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    value={telefone}
+                    onChange={(e) => setTelefone(maskTelefone(e.target.value))}
+                    required
+                    aria-invalid={Boolean(telefone && erroTelefone(telefone))}
+                    placeholder="(79)99999-9999"
+                  />
+                  <p className={`text-[11px] ${telefone && erroTelefone(telefone) ? "text-destructive" : "text-muted-foreground"}`}>
+                    {(telefone && erroTelefone(telefone)) || "Obrigatório. É por ele que o estúdio fala com você."}
+                  </p>
                 </div>
               )}
               <div className="space-y-1.5">

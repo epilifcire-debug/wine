@@ -31,6 +31,7 @@ import logo from "@/assets/wine-barbell-logo.png.asset.json";
 import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
+import { ExigirWhatsapp } from "@/components/ExigirWhatsapp";
 import {
   Sidebar,
   SidebarContent,
@@ -312,6 +313,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={updateSidebar}>
       <NavigationSidebar groups={groups} path={path} isAdmin={isAdmin} />
+      <ExigirWhatsapp />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
           <div className="grid h-14 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 sm:px-4">

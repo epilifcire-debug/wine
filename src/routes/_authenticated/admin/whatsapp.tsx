@@ -1,11 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminGuard } from "@/components/AdminGuard";
 import { EmptyState, PageTitle } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
+import { erroTelefone, maskTelefone, telefoneValido } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
 export const Route = createFileRoute("/_authenticated/admin/whatsapp")({
   component: () => (
@@ -106,6 +113,111 @@ function WhatsappBot() {
           )}
         </section>
       )}
+      <AvisosAdmin numeroBot={data?.numero ?? null} />
     </div>
+  );
+}
+
+type Config = { avisos_ativos: boolean; numeros_avisos: string[] };
+
+/** Para quais números o bot manda os avisos de novo cadastro e de plano escolhido. */
+function AvisosAdmin({ numeroBot }: { numeroBot: string | null }) {
+  const qc = useQueryClient();
+  const { data: config } = useQuery({
+    queryKey: ["whatsapp-config"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("whatsapp_config" as never)
+        .select("avisos_ativos, numeros_avisos")
+        .eq("id", 1)
+        .maybeSingle();
+      if (error) throw error;
+      return (data ?? { avisos_ativos: true, numeros_avisos: [] }) as Config;
+    },
+  });
+  const [numeros, setNumeros] = useState<string[] | null>(null);
+  const lista = numeros ?? (config?.numeros_avisos ?? []).map((n) => maskTelefone(n));
+
+  const salvar = useMutation({
+    mutationFn: async (novo: Partial<Config>) => {
+      const { error } = await supabase
+        .from("whatsapp_config" as never)
+        .update({ ...novo, atualizado_em: new Date().toISOString() } as never)
+        .eq("id", 1);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Avisos atualizados.");
+      setNumeros(null);
+      qc.invalidateQueries({ queryKey: ["whatsapp-config"] });
+    },
+    onError: () => toast.error("Não foi possível salvar."),
+  });
+
+  function salvarNumeros() {
+    const preenchidos = lista.filter((n) => n.trim());
+    const invalido = preenchidos.find((n) => !telefoneValido(n));
+    if (invalido) return toast.error(erroTelefone(invalido) ?? `Número inválido: ${invalido}`);
+    salvar.mutate({ numeros_avisos: [...new Set(preenchidos)] });
+  }
+
+  return (
+    <section className="surface-panel space-y-4 px-5 py-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl text-foreground">Avisos para a administração</h2>
+          <p className="text-sm text-muted-foreground">
+            O bot avisa quando um aluno novo se cadastra e quando alguém escolhe um plano, já com o contato do
+            aluno para finalizar o pagamento.
+          </p>
+        </div>
+        <Switch
+          aria-label="Ativar avisos para a administração"
+          checked={config?.avisos_ativos ?? true}
+          onCheckedChange={(v) => salvar.mutate({ avisos_ativos: v })}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label>Números que recebem os avisos</Label>
+        {lista.length === 0 && (
+          <p className="text-xs text-muted-foreground">
+            Nenhum número extra: os avisos vão para o próprio WhatsApp do bot
+            {numeroBot ? ` (${numeroBot})` : ""}, na conversa "Você".
+          </p>
+        )}
+        {lista.map((n, i) => (
+          <div key={i} className="flex gap-2">
+            <Input
+              type="tel"
+              inputMode="numeric"
+              aria-label={`Número ${i + 1}`}
+              placeholder="(79)99999-9999"
+              value={n}
+              onChange={(e) => setNumeros(lista.map((x, j) => (j === i ? maskTelefone(e.target.value) : x)))}
+            />
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label={`Remover número ${i + 1}`}
+              onClick={() => setNumeros(lista.filter((_, j) => j !== i))}
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="ghost" onClick={() => setNumeros([...lista, ""])}>
+            <Plus className="size-4" /> Adicionar número
+          </Button>
+          {numeros !== null && (
+            <Button type="button" size="sm" onClick={salvarNumeros} disabled={salvar.isPending}>
+              {salvar.isPending ? "Salvando…" : "Salvar números"}
+            </Button>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

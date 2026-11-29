@@ -1,3 +1,4 @@
+import { maskTelefone, telefoneValido } from "@/lib/format";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -71,6 +72,10 @@ export const cadastrarConta = createServerFn({ method: "POST" })
         nome: z.string().trim().min(2, "Informe seu nome.").max(80),
         usuario: usuarioSchema,
         email: z.string().trim().toLowerCase().email("E-mail inválido.").max(120).optional().or(z.literal("")),
+        telefone: z
+          .string()
+          .trim()
+          .refine((v) => telefoneValido(v), "Informe um WhatsApp válido com DDD (ex.: (79)99999-9999)."),
         senha: z.string().min(6, "A senha deve ter pelo menos 6 caracteres.").max(200),
       })
       .parse(data),
@@ -90,7 +95,7 @@ export const cadastrarConta = createServerFn({ method: "POST" })
       email,
       password: data.senha,
       email_confirm: true,
-      user_metadata: { nome: data.nome, username: data.usuario },
+      user_metadata: { nome: data.nome, username: data.usuario, telefone: maskTelefone(data.telefone) },
     });
     if (criarErr) {
       if (/already|registered|exists/i.test(criarErr.message)) {

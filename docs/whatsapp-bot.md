@@ -11,6 +11,8 @@ banco**: conversa com o app pelas rotas abaixo, sempre com o header
 | `POST /api/public/whatsapp/notificacoes` | registra o envio `{reserva_id, tipo: "confirmacao" \| "lembrete", telefone?}` |
 | `GET /api/public/whatsapp/notificacoes/:reserva_id` | envios já feitos de uma reserva |
 | `GET /api/public/whatsapp/oportunidades` | vagas da lista de espera |
+| `GET /api/public/whatsapp/avisos` | avisos para a administração (novo cadastro / plano escolhido) e números de destino |
+| `POST /api/public/whatsapp/avisos` | marca o aviso como enviado `{id}` (409 se já estava) |
 
 **Enviar só uma vez:** `whatsapp_notifications` tem `UNIQUE (reserva_id, tipo)`.
 O bot registra o envio; se já existir, recebe `409 {"duplicate": true}` e não reenvia.
