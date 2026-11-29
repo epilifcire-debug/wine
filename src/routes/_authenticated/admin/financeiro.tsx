@@ -55,11 +55,12 @@ function DayUsesPendentes() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("day_uses")
-        .select("id, status, valor_centavos, validade, created_at, alunos(nome)")
+        .select("id, status, valor_centavos, validade, created_at, alunos(nome, ativo)")
         .in("status", ["aguardando_pagamento", "disponivel"])
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as any[];
+      // Fichas inativas não aparecem no Financeiro.
+      return ((data ?? []) as any[]).filter((d) => d.alunos?.ativo !== false);
     },
   });
 
@@ -189,7 +190,8 @@ function AdminFinanceiro() {
 
   const nomePlano = (id?: string | null) => planos.find((p) => p.id === id)?.nome ?? "Sem plano";
 
-  const lista = (alunos as any[]).filter((a) =>
+  // Só fichas ativas aparecem no Financeiro; inativas ficam na aba Inativos de Alunos.
+  const lista = (alunos as any[]).filter((a) => a.ativo !== false).filter((a) =>
     `${a.nome} ${a.email ?? ""} ${a.codigo_wbc ?? ""} ${a.telefone ?? ""}`.toLowerCase().includes(busca.toLowerCase()),
   );
   const aluno = (alunos as any[]).find((a) => a.id === alunoId);
