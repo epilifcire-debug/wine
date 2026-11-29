@@ -297,7 +297,7 @@ function Stat({
   return (
     <Link
       to="/admin/alunos"
-      search={{ filtro }}
+      search={{ filtro, situacao: undefined }}
       className="surface-panel px-3 py-4 text-center transition-colors hover:border-primary/60"
     >
       {conteudo}

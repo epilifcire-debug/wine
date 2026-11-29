@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Eye, Link2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, Link2, Pencil, Plus } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import { RedefinirSenhaButton } from "@/components/RedefinirSenhaButton";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -57,6 +58,7 @@ import {
 export const Route = createFileRoute("/_authenticated/admin/alunos")({
   validateSearch: (search: Record<string, unknown>) => ({
     filtro: typeof search.filtro === "string" ? search.filtro : undefined,
+    situacao: search.situacao === "inativos" ? ("inativos" as const) : undefined,
   }),
   component: () => (
     <AdminGuard>
@@ -110,11 +112,9 @@ const campos: FieldSpec[] = [
 
 const FILTROS = [
   { value: "todos", label: "Todos" },
-  { value: "ativos", label: "Ativos" },
   { value: "sem_plano", label: "Sem plano" },
   { value: "proximo_vencimento", label: "Próximos do vencimento" },
   { value: "vencidos", label: "Planos vencidos" },
-  { value: "inativos", label: "Inativos" },
   { value: "sem_conta", label: "Conta não vinculada" },
 ] as const;
 
@@ -124,13 +124,22 @@ function AdminAlunos() {
   const qc = useQueryClient();
   const { isAdmin } = useAuth();
   const navigate = Route.useNavigate();
-  const { filtro: filtroUrl } = Route.useSearch();
+  const { filtro: filtroUrl, situacao: situacaoUrl } = Route.useSearch();
+  const situacao: "ativos" | "inativos" = situacaoUrl === "inativos" ? "inativos" : "ativos";
+  const setSituacao = (v: "ativos" | "inativos") =>
+    navigate({
+      search: (s: any) => ({ ...s, situacao: v === "inativos" ? "inativos" : undefined }),
+      replace: true,
+    });
   const [busca, setBusca] = useState("");
   const filtro: Filtro = FILTROS.some((f) => f.value === filtroUrl)
     ? (filtroUrl as Filtro)
     : "todos";
   const setFiltro = (v: Filtro) =>
-    navigate({ search: { filtro: v === "todos" ? undefined : v }, replace: true });
+    navigate({
+      search: (s: any) => ({ ...s, filtro: v === "todos" ? undefined : v }),
+      replace: true,
+    });
   const [revelado, setRevelado] = useState<Record<string, { nasc: string }>>({});
 
   const carregarAlunos = useServerFn(listarAlunos);
@@ -222,16 +231,18 @@ function AdminAlunos() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const excluir = useMutation({
-    mutationFn: async (id: string) => {
-      const { error } = await supabase.from("alunos").delete().eq("id", id);
+  // Fichas não são excluídas: o admin desativa e, se o aluno voltar, reativa.
+  const alterarAtivo = useMutation({
+    mutationFn: async ({ id, ativo }: { id: string; ativo: boolean }) => {
+      const { error } = await supabase.from("alunos").update({ ativo }).eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => {
-      toast.success("Ficha removida.");
+    onSuccess: (_d, v) => {
+      toast.success(v.ativo ? "Ficha reativada." : "Ficha desativada.");
       qc.invalidateQueries({ queryKey: qk.alunos });
+      qc.invalidateQueries({ queryKey: ["admin-alunos"] });
     },
-    onError: (e: Error) => toast.error(e.message),
+    onError: () => toast.error("Não foi possível alterar a situação da ficha."),
   });
 
   async function revelar(alunoId: string) {
@@ -253,23 +264,24 @@ function AdminAlunos() {
 
   function passaFiltro(a: any) {
     const st = statusContrato(contratoPorAluno.get(a.id));
+    const inativa = a.ativo === false;
+    if (situacao === "inativos" ? !inativa : inativa) return false;
     switch (filtro) {
-      case "ativos":
-        return a.ativo !== false;
       case "sem_plano":
         return !a.plano_id && (!st || st === "cancelado");
       case "proximo_vencimento":
         return st === "proximo_vencimento";
       case "vencidos":
         return st === "vencido";
-      case "inativos":
-        return a.ativo === false;
       case "sem_conta":
         return !a.user_id;
       default:
         return true;
     }
   }
+
+  const totalAtivos = (data as any[]).filter((a) => a.ativo !== false).length;
+  const totalInativos = (data as any[]).length - totalAtivos;
 
   const termo = busca.trim().toLowerCase();
   const lista = (data as any[])
@@ -308,6 +320,30 @@ function AdminAlunos() {
           />
         }
       />
+
+      <div role="tablist" aria-label="Situação das fichas" className="mb-3 grid grid-cols-2 gap-2 sm:w-96">
+        {(
+          [
+            ["ativos", "Ativos", totalAtivos],
+            ["inativos", "Inativos", totalInativos],
+          ] as const
+        ).map(([valor, rotulo, total]) => (
+          <button
+            key={valor}
+            type="button"
+            role="tab"
+            aria-selected={situacao === valor}
+            onClick={() => setSituacao(valor)}
+            className={`h-10 rounded-md border px-3 text-sm transition-colors ${
+              situacao === valor
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-background text-foreground hover:border-primary/60"
+            }`}
+          >
+            {rotulo} <span className="opacity-70">({total})</span>
+          </button>
+        ))}
+      </div>
 
       <div className="mb-4 flex flex-col gap-2 sm:flex-row">
         <Input
@@ -488,27 +524,43 @@ function AdminAlunos() {
 
                     {a.user_id && <RedefinirSenhaButton userId={a.user_id} nome={a.nome} />}
 
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button size="icon" variant="ghost" aria-label="Excluir">
-                          <Trash2 className="size-4 text-destructive" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Excluir {a.nome}?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Todas as reservas deste aluno serão removidas.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                          <AlertDialogAction onClick={() => excluir.mutate(a.id!)}>
-                            Excluir
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
+                    {a.ativo === false ? (
+                      <label className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+                        <Switch
+                          checked={false}
+                          disabled={alterarAtivo.isPending}
+                          aria-label={`Reativar ficha de ${a.nome}`}
+                          onCheckedChange={() => alterarAtivo.mutate({ id: a.id!, ativo: true })}
+                        />
+                        Inativo
+                      </label>
+                    ) : (
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <label className="flex cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground">
+                            <Switch checked aria-label={`Desativar ficha de ${a.nome}`} />
+                            Ativo
+                          </label>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Desativar a ficha de {a.nome}?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              O aluno deixa de reservar aulas. O histórico, o plano e o ID WBC ficam
+                              guardados. Se ele voltar, é só reativar em Inativos, sem criar conta nova.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                            <AlertDialogAction
+                              onClick={() => alterarAtivo.mutate({ id: a.id!, ativo: false })}
+                            >
+                              Desativar
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    )}
                     </>)}
                   </div>
                 </div>
