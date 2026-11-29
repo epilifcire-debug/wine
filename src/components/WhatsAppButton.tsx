@@ -1,4 +1,5 @@
 import { MessageCircle } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 
 /** 5579999998877 a partir de "(79)99999-8877" (DDD + número; acrescenta o 55 do Brasil). */
 export function linkWhatsapp(telefone?: string | null, mensagem?: string) {
@@ -22,8 +23,13 @@ export function WhatsAppButton({
   nome?: string | null;
   className?: string;
 }) {
+  const { perfil } = useAuth();
   const primeiro = (nome ?? "").trim().split(/\s+/)[0];
-  const href = linkWhatsapp(telefone, primeiro ? `Olá, ${primeiro}! Aqui é do Wine Barbell Club.` : undefined);
+  // Quem clicou se apresenta: "Olá, Daniela! Aqui é Eric, do Wine Barbell Club."
+  const quem = (perfil?.nome ?? "").trim().split(/\s+/)[0];
+  const saudacao = primeiro ? `Olá, ${primeiro}!` : "Olá!";
+  const apresentacao = quem ? `Aqui é ${quem}, do Wine Barbell Club.` : "Aqui é do Wine Barbell Club.";
+  const href = linkWhatsapp(telefone, `${saudacao} ${apresentacao}`);
   if (!href) return null;
   return (
     <a
