@@ -9,6 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import {
   aulasNaSemana,
+  aulasRestantes,
+  planoSemLimite,
   fetchMeuPlano,
   fetchMinhasReservas,
   precoBRL,
@@ -268,8 +270,8 @@ function Perfil() {
 
   const historico = (reservas as any[]).filter((r) => r.horarios);
   const usadasSemana = aulasNaSemana(reservas as any[]);
-  const restantesSemana =
-    plano?.limite_semanal != null ? Math.max(plano.limite_semanal - usadasSemana, 0) : null;
+  const semLimite = planoSemLimite(plano as any);
+  const restantes = aulasRestantes(plano as any, reservas as any[]);
 
   return (
     <div className="space-y-6">
@@ -478,9 +480,11 @@ function Perfil() {
         <p className="text-sm text-foreground">
           {!plano || !(plano as any).ativo
             ? "0 aula(s) disponível(is) nesta semana"
-            : restantesSemana != null
-              ? `${restantesSemana} aula(s) restante(s) nesta semana`
-              : `${usadasSemana} aula(s) reservada(s) nesta semana`}
+            : semLimite
+              ? `∞ aulas · ${usadasSemana} reservada(s) nesta semana`
+              : restantes
+                ? `${restantes.valor} aula(s) restante(s) ${restantes.periodo === "mês" ? "neste mês" : "nesta semana"}`
+                : `${usadasSemana} aula(s) reservada(s) nesta semana`}
         </p>
       </section>
 

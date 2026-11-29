@@ -7,6 +7,8 @@ import { CalendarDays, Dumbbell, LayoutGrid, TrendingUp, User, Clock } from "luc
 import { useAuth } from "@/lib/auth";
 import {
   aulasNaSemana,
+  aulasRestantes,
+  planoSemLimite,
   fetchContratos,
   fetchMeuPlano,
   fetchMinhasReservas,
@@ -79,15 +81,13 @@ function Dashboard() {
     navigate({ to: "/planos" });
   }, [semPlano, pendente, carregandoContratos, navigate]);
 
-  const usadas = aulasNaSemana(reservas as any[]);
   const planoAtivo = Boolean(plano?.ativo && contratos.some((c) =>
     c.plano_id === aluno?.plano_id &&
     (statusContrato(c) === "ativo" || statusContrato(c) === "proximo_vencimento") &&
     Boolean(c.proximo_vencimento && c.proximo_vencimento >= todayISO()),
   ));
-  const ilimitado = planoAtivo && (plano as any)?.ilimitado === true;
-  const restantesSemana =
-    plano?.limite_semanal != null ? Math.max(plano.limite_semanal - usadas, 0) : null;
+  const ilimitado = planoAtivo && planoSemLimite(plano as any);
+  const restantes = aulasRestantes(plano as any, reservas as any[]);
 
   const { data: avisos = [] } = useQuery({
     queryKey: qk.notificacoes,
@@ -130,10 +130,10 @@ function Dashboard() {
             </div>
             <div className="shrink-0 text-right">
               <p className="font-display text-2xl text-foreground">
-                {ilimitado ? "∞" : (restantesSemana ?? 0)}
+                {ilimitado ? <span aria-label="ilimitadas">∞</span> : (restantes?.valor ?? 0)}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                {ilimitado ? "aulas ilimitadas" : "aulas restantes"}
+                {ilimitado ? "aulas" : `aulas restantes ${restantes?.periodo === "mês" ? "no mês" : "na semana"}`}
               </p>
             </div>
           </Link>

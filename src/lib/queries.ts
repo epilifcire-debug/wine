@@ -294,6 +294,30 @@ export function inicioSemanaISO(base = new Date()) {
 
 /** Quantas aulas confirmadas o aluno tem na semana corrente. */
 /** Aulas do plano no mês da data base (Day Use não conta). */
+/**
+ * Plano sem limite de aulas: marcado como ilimitado, de acesso livre ou sem
+ * limite semanal nem mensal (o mesmo critério que a reserva usa).
+ */
+export function planoSemLimite(plano?: Partial<Plano> | null) {
+  if (!plano) return false;
+  const p = plano as any;
+  return (
+    p.ilimitado === true ||
+    p.acesso_livre === true ||
+    (p.limite_semanal == null && p.limite_mensal == null)
+  );
+}
+
+/** Aulas que ainda podem ser reservadas: semana, mês ou null quando não há limite. */
+export function aulasRestantes(plano: Partial<Plano> | null | undefined, reservas: any[]) {
+  if (!plano || planoSemLimite(plano)) return null;
+  const p = plano as any;
+  if (p.limite_semanal != null) {
+    return { valor: Math.max(p.limite_semanal - aulasNaSemana(reservas), 0), periodo: "semana" as const };
+  }
+  return { valor: Math.max(p.limite_mensal - aulasNoMes(reservas), 0), periodo: "mês" as const };
+}
+
 export function aulasNoMes(reservas: any[], base = new Date()) {
   const mes = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, "0")}`;
   return (reservas ?? []).filter(
