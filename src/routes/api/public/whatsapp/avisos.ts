@@ -54,7 +54,7 @@ export const Route = createFileRoute('/api/public/whatsapp/avisos')({
         // Dados atuais do aluno (o telefone pode ter sido corrigido depois do aviso).
         const ids = [...new Set(avisos.map((a) => a.aluno_id).filter(Boolean))] as string[]
         const { data: alunos } = ids.length
-          ? await supabaseAdmin.from('alunos').select('id, user_id, nome, telefone, codigo_wbc').in('id', ids)
+          ? await supabaseAdmin.from('alunos').select('id, user_id, nome, telefone, codigo_wbc, whatsapp_optin').in('id', ids)
           : { data: [] as never[] }
         const userIds = (alunos ?? []).map((a) => a.user_id).filter(Boolean) as string[]
         const { data: perfis } = userIds.length
@@ -75,6 +75,8 @@ export const Route = createFileRoute('/api/public/whatsapp/avisos')({
               telefone: al?.telefone || a.telefone || null,
               usuario: al?.user_id ? (userMap.get(al.user_id) ?? null) : null,
               codigo_wbc: al?.codigo_wbc ?? null,
+              // Aluno desligou as mensagens no Perfil: o bot só avisa a administração.
+              whatsapp_optin: al?.whatsapp_optin !== false,
               plano: a.plano,
               valor_centavos: a.valor_centavos,
               criado_em: a.criado_em,
