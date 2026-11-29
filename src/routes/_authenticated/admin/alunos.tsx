@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -426,9 +427,12 @@ function AdminAlunos() {
                         </span>
                       )}
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {a.email ?? "Não informado"} · {a.telefone ?? "Não informado"}
-                    </p>
+                    <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                      <span className="truncate">
+                        {a.email ?? "Não informado"} · {a.telefone ?? "Não informado"}
+                      </span>
+                      <WhatsAppButton telefone={a.telefone} nome={a.nome} />
+                    </div>
                     <div className="mt-1.5 flex flex-wrap gap-x-4 text-[11px] text-muted-foreground">
                       <span>
                         Plano:{" "}

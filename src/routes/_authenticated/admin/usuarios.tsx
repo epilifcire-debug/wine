@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -95,7 +96,10 @@ function UsuariosAdmin() {
               {u.username && <p className="text-xs text-foreground">@{u.username}</p>}
               <p className="text-xs text-muted-foreground">{u.email}</p>
               {u.telefone && (
-                <p className="text-xs text-muted-foreground">{maskTelefone(u.telefone)}</p>
+                <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                  {maskTelefone(u.telefone)}
+                  <WhatsAppButton telefone={u.telefone} nome={u.nome} />
+                </p>
               )}
               <div className="mt-3">
                 {u.perfil === "admin_master" ? (

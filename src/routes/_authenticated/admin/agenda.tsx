@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ChevronDown, Users } from "lucide-react";
@@ -120,8 +121,9 @@ function AdminAgenda() {
                             <span className="truncate text-foreground">
                               {r.alunos?.nome ?? tratamentoAluno((r.alunos as any)?.genero)}
                             </span>
-                            <span className="shrink-0 text-xs text-muted-foreground">
+                            <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                               {r.alunos?.telefone ?? r.alunos?.email ?? "—"}
+                              <WhatsAppButton telefone={r.alunos?.telefone} nome={r.alunos?.nome} />
                             </span>
                           </li>
                         ))}

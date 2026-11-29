@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { WhatsAppButton } from "@/components/WhatsAppButton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Eye, EyeOff, Pencil, Plus, Trash2, Users, X } from "lucide-react";
@@ -328,6 +329,7 @@ function InscritosDialog({ evento, inscritos }: { evento: Evento; inscritos: num
                     {i.alunos?.telefone ? ` · ${maskTelefone(i.alunos.telefone)}` : ""}
                   </p>
                 </div>
+                <WhatsAppButton telefone={i.alunos?.telefone} nome={i.alunos?.nome} />
                 <Button
                   size="icon"
                   variant="ghost"
