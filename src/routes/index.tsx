@@ -309,6 +309,9 @@ function Index() {
         <p>
           © {new Date().getFullYear()} {SITE.nome} · {local}
         </p>
+        <p className="mt-1">
+          {SITE.razaoSocial} · CNPJ {SITE.cnpj}
+        </p>
         <p className="mt-2">
           by:{" "}
           <a href="https://www.efcsys.com" target="_blank" rel="noopener noreferrer" className="hover:text-white">

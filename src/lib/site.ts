@@ -5,6 +5,8 @@ export const SITE = {
   url: "https://winebarbellclub.efcsys.com",
   nome: "Wine Barbell Club",
   sigla: "WBC",
+  razaoSocial: "Wine Barbell Club Ltda.",
+  cnpj: "60.107.101/0001-98",
   cidade: "Aracaju",
   uf: "SE",
   /** Endereço da academia (confirmado pelo Eric). Só aparece com `enderecoConfirmado: true`. */
@@ -50,6 +52,8 @@ export function dadosEstruturados() {
     "@type": "ExerciseGym",
     name: SITE.nome,
     alternateName: SITE.sigla,
+    legalName: SITE.razaoSocial,
+    taxID: SITE.cnpj,
     description: SITE.descricao,
     url: `${SITE.url}/`,
     image: `${SITE.url}${SITE.imagem}`,
