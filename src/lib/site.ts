@@ -7,16 +7,13 @@ export const SITE = {
   sigla: "WBC",
   cidade: "Aracaju",
   uf: "SE",
-  /**
-   * Endereço da sede no cadastro do CNPJ. Só aparece no site e no Google
-   * quando `enderecoConfirmado` for true (confirme com a academia antes).
-   */
+  /** Endereço da academia (confirmado pelo Eric). Só aparece com `enderecoConfirmado: true`. */
   endereco: {
-    rua: "Avenida Coronel Sizino da Rocha, 14",
-    bairro: "Jabotiana",
-    cep: "49095-590",
+    rua: "Rua Dr. Bráulio Costa, 454",
+    bairro: "Atalaia",
+    cep: "49037-090",
   },
-  enderecoConfirmado: false,
+  enderecoConfirmado: true,
   /** @ do Instagram sem o "@" (deixe vazio enquanto não tiver). */
   instagram: "",
   /** WhatsApp da academia com DDD, ex.: "(79) 99999-8877" (vazio = sem botão). */
