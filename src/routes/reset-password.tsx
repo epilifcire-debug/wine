@@ -10,6 +10,7 @@ export const Route = createFileRoute("/reset-password")({
   component: ResetPassword,
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, follow" },
       { title: "Nova senha — Wine Barbell Club" },
       { name: "description", content: "Defina uma nova senha para sua conta do Wine Barbell Club." },
       { property: "og:title", content: "Nova senha — Wine Barbell Club" },

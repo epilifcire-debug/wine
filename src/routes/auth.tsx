@@ -16,6 +16,7 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
   head: () => ({
     meta: [
+      { name: "robots", content: "noindex, follow" },
       { title: "Entrar — Wine Barbell Club" },
       {
         name: "description",

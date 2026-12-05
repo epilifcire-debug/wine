@@ -4,6 +4,8 @@ import { AppShell } from "@/components/AppShell";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
+  // Área logada: fora dos resultados do Google.
+  head: () => ({ meta: [{ name: "robots", content: "noindex, nofollow" }] }),
   beforeLoad: async () => {
     // Somente teste local (npm run dev com VITE_PREVIEW_BYPASS=1). Nunca vale em produção.
     if (import.meta.env.DEV && import.meta.env.VITE_PREVIEW_BYPASS === "1") {
