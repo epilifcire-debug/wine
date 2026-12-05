@@ -17,9 +17,9 @@ export const SITE = {
   },
   enderecoConfirmado: true,
   /** @ do Instagram sem o "@" (deixe vazio enquanto não tiver). */
-  instagram: "",
+  instagram: "winebarbellclub",
   /** WhatsApp da academia com DDD, ex.: "(79) 99999-8877" (vazio = sem botão). */
-  whatsapp: "",
+  whatsapp: "(79) 99967-9864",
   titulo: "Wine Barbell Club — LPO e Treino Híbrido em Aracaju",
   descricao:
     "Levantamento de Peso Olímpico (LPO), treino híbrido e calistenia em Aracaju-SE. Reserve suas aulas pelo app, acompanhe o WOD do dia e treine com o Wine Barbell Club.",
@@ -61,6 +61,6 @@ export function dadosEstruturados() {
     address: endereco,
     areaServed: `${SITE.cidade} - ${SITE.uf}`,
     ...(sameAs.length ? { sameAs } : {}),
-    ...(SITE.whatsapp ? { telephone: SITE.whatsapp } : {}),
+    ...(SITE.whatsapp ? { telephone: "+55 79 99967-9864" } : {}),
   };
 }
