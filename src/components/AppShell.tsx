@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { qk } from "@/lib/queries";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useStretchIndicator } from "@/hooks/use-stretch-indicator";
 import {
   Bell,
   CalendarClock,
@@ -93,12 +94,16 @@ const alunoTabs: NavigationItem[] = [
 ];
 
 function BottomNav({ path }: { path: string }) {
+  const navRef = useRef<HTMLElement>(null);
+  useStretchIndicator(navRef, path);
   return (
     <nav
+      ref={navRef}
       aria-label="Navegação principal"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
+      <span className="stretch-ind stretch-pill" aria-hidden="true" />
       <ul className="grid h-16 grid-cols-4">
         {alunoTabs.map((t) => {
           const ativo = path === t.to || path.startsWith(`${t.to}/`);
@@ -108,9 +113,8 @@ function BottomNav({ path }: { path: string }) {
               <Link
                 to={t.to}
                 aria-current={ativo ? "page" : undefined}
-                className={`relative flex h-full flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${ativo ? "text-primary" : "text-muted-foreground"}`}
+                className={`relative z-[1] mx-1 my-1.5 flex h-[calc(100%-0.75rem)] flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-colors ${ativo ? "text-primary-foreground" : "text-muted-foreground"}`}
               >
-                {ativo && <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-primary" aria-hidden="true" />}
                 <Icon className="size-5" aria-hidden="true" />
                 {t.label}
               </Link>
@@ -174,6 +178,8 @@ function isActivePath(path: string, to: string) {
 
 function NavigationSidebar({ groups, path, isAdmin }: { groups: NavigationGroup[]; path: string; isAdmin: boolean }) {
   const { isMobile, setOpenMobile } = useSidebar();
+  const contentRef = useRef<HTMLDivElement>(null);
+  useStretchIndicator(contentRef, path, '[data-sidebar="menu-button"][data-active="true"]');
 
   return (
     <Sidebar collapsible="icon">
@@ -190,7 +196,9 @@ function NavigationSidebar({ groups, path, isAdmin }: { groups: NavigationGroup[
         </Link>
       </SidebarHeader>
 
-      <SidebarContent className="py-2">
+      <SidebarContent ref={contentRef} className="relative py-2">
+        <span className="stretch-ind stretch-tab" aria-hidden="true" />
+        <span className="stretch-rail" aria-hidden="true" />
         {groups.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
@@ -204,7 +212,7 @@ function NavigationSidebar({ groups, path, isAdmin }: { groups: NavigationGroup[
                         asChild
                         isActive={isActivePath(path, item.to)}
                         tooltip={item.label}
-                        className="relative h-10 gap-3 data-[active=true]:before:absolute data-[active=true]:before:inset-y-1 data-[active=true]:before:left-0 data-[active=true]:before:w-0.5 data-[active=true]:before:bg-sidebar-primary"
+                        className="relative z-[1] h-10 gap-3 data-[active=true]:bg-transparent data-[active=true]:font-semibold data-[active=true]:text-[#0A0A0A] data-[active=true]:hover:bg-transparent data-[active=true]:hover:text-[#0A0A0A]"
                       >
                         <Link to={item.to} onClick={() => isMobile && setOpenMobile(false)}>
                           <Icon />

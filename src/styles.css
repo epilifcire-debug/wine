@@ -223,3 +223,15 @@
     display: none;
   }
 }
+
+/* Indicador que estica até o item ativo (menu lateral e barra de baixo). Posição vem do useStretchIndicator. */
+.stretch-ind{position:absolute;top:var(--t,0);left:var(--l,0);width:var(--w,0);height:var(--h,0);z-index:0;opacity:0;pointer-events:none;transition:opacity .2s}
+.stretch-pill{border-radius:.75rem;background:var(--gold);box-shadow:var(--shadow-gold)}
+/* aba dourada colada no trilho da direita, com cantos curvados para dentro */
+.stretch-tab{width:auto;right:0;border-radius:.75rem 0 0 .75rem;background:var(--gold)}
+.stretch-tab::before,.stretch-tab::after{content:"";position:absolute;right:0;width:12px;height:12px}
+.stretch-tab::before{top:-12px;background:radial-gradient(circle at 0 0,transparent 11.5px,var(--gold) 12px)}
+.stretch-tab::after{bottom:-12px;background:radial-gradient(circle at 0 100%,transparent 11.5px,var(--gold) 12px)}
+.stretch-rail{position:absolute;top:0;bottom:0;right:0;width:6px;background:var(--gold);pointer-events:none}
+[data-collapsible="icon"] .stretch-tab{right:auto;width:var(--w,0);border-radius:.75rem}
+[data-collapsible="icon"] .stretch-tab::before,[data-collapsible="icon"] .stretch-tab::after,[data-collapsible="icon"] .stretch-rail{display:none}
