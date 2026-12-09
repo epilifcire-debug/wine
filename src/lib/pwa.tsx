@@ -1,5 +1,6 @@
-import { useEffect, useSyncExternalStore } from "react";
-import { toast } from "sonner";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+
+import { Button } from "@/components/ui/button";
 
 /* ───────────── Instalação ───────────── */
 
@@ -68,27 +69,31 @@ export function useInstalarApp() {
 
 /* ───────────── Service worker e atualização ───────────── */
 
-/** Registra o service worker (só em produção) e avisa quando há versão nova. */
+/** Registra o service worker (só em produção) e mostra o cartão de versão nova. Só recarrega depois do "Atualizar agora". */
 export function PwaManager() {
+  const [nova, setNova] = useState<{ sw: ServiceWorker; versao: string } | null>(null);
+  const [atualizando, setAtualizando] = useState(false);
+  const pediu = useRef(false);
+
   useEffect(() => {
     if (import.meta.env.DEV || !("serviceWorker" in navigator)) return;
 
-    let recarregando = false;
     const aoTrocar = () => {
-      if (recarregando) return;
-      recarregando = true;
+      if (!pediu.current) return;
+      pediu.current = false;
       window.location.reload();
     };
     navigator.serviceWorker.addEventListener("controllerchange", aoTrocar);
 
     const oferecer = (sw: ServiceWorker) => {
-      toast("Nova versão do app disponível", {
-        description: "Atualize quando terminar o que está fazendo.",
-        duration: Infinity,
-        action: { label: "Atualizar", onClick: () => sw.postMessage("SKIP_WAITING") },
-      });
+      const versao = new URL(sw.scriptURL).searchParams.get("v") ?? "";
+      // A página já abriu na versão nova (ex.: depois do deploy): só troca o service worker, sem aviso.
+      if (versao === __APP_VERSION__) sw.postMessage("SKIP_WAITING");
+      else setNova({ sw, versao });
     };
 
+    let timer: number | undefined;
+    // shortcut: a versão vai no endereço do sw.js (?v=), então uma aba aberta há horas só percebe a versão nova quando outra aba abre o app; se precisar avisar nesse caso, gravar a versão dentro do sw.js no build.
     navigator.serviceWorker
       .register(`/sw.js?v=${encodeURIComponent(__APP_VERSION__)}`, { scope: "/" })
       .then((reg) => {
@@ -100,14 +105,45 @@ export function PwaManager() {
             if (novo.state === "installed" && navigator.serviceWorker.controller) oferecer(novo);
           });
         });
-        // Confere de tempos em tempos (app aberto por muito tempo).
-        const timer = window.setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
-        return () => window.clearInterval(timer);
+        timer = window.setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
       })
       .catch((err) => console.warn("Service worker não registrado:", err));
 
-    return () => navigator.serviceWorker.removeEventListener("controllerchange", aoTrocar);
+    return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", aoTrocar);
+      window.clearInterval(timer);
+    };
   }, []);
 
-  return null;
+  if (!nova) return null;
+  return (
+    <aside
+      role="status"
+      aria-live="polite"
+      className="fixed inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[60] rounded-2xl border border-[#B49B63]/40 bg-card p-4 text-card-foreground shadow-2xl md:inset-x-auto md:right-6 md:bottom-6 md:w-[340px]"
+    >
+      <p className="font-display text-xl tracking-wide text-[#B49B63]">VERSÃO NOVA DO APP</p>
+      <p className="mt-0.5 text-sm text-muted-foreground">
+        v{__APP_VERSION__} → v{nova.versao}
+      </p>
+      <div className="mt-3 flex gap-2">
+        <Button
+          className="flex-1"
+          disabled={atualizando}
+          onClick={() => {
+            setAtualizando(true);
+            pediu.current = true;
+            nova.sw.postMessage("SKIP_WAITING");
+          }}
+        >
+          {atualizando ? "Atualizando…" : "Atualizar agora"}
+        </Button>
+        {!atualizando && (
+          <Button variant="outline" className="flex-1" onClick={() => setNova(null)}>
+            Depois
+          </Button>
+        )}
+      </div>
+    </aside>
+  );
 }
