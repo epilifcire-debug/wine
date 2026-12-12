@@ -144,6 +144,10 @@ export type AlunoAdmin = {
   plano_id: string | null;
   ativo: boolean;
   nascimento_mascarado: string | null;
+  endereco: string | null;
+  contato_emergencia: string | null;
+  observacoes: string | null;
+  foto_url: string | null;
   created_at: string | null;
 };
 
@@ -200,6 +204,10 @@ export const listarAlunos = createServerFn({ method: "GET" })
         plano_id: a?.plano_id ?? null,
         ativo: a?.ativo !== false,
         nascimento_mascarado: a?.nascimento_mascarado ?? null,
+        endereco: a?.endereco ?? null,
+        contato_emergencia: a?.contato_emergencia ?? null,
+        observacoes: a?.observacoes ?? null,
+        foto_url: a?.foto_url ?? null,
         created_at: a?.created_at ?? u.created_at,
       });
     }
@@ -217,6 +225,10 @@ export const listarAlunos = createServerFn({ method: "GET" })
         plano_id: a.plano_id ?? null,
         ativo: a.ativo !== false,
         nascimento_mascarado: a.nascimento_mascarado ?? null,
+        endereco: a.endereco ?? null,
+        contato_emergencia: a.contato_emergencia ?? null,
+        observacoes: a.observacoes ?? null,
+        foto_url: a.foto_url ?? null,
         created_at: a.created_at ?? null,
       });
     }

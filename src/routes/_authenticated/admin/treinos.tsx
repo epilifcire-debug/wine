@@ -7,7 +7,7 @@ import { fetchModalidades, fetchTreinos, qk } from "@/lib/queries";
 import { formatDateBR, todayISO } from "@/lib/format";
 import { AdminGuard } from "@/components/AdminGuard";
 import { EmptyState, PageTitle } from "@/components/AppShell";
-import { RecordDialog, type FieldSpec } from "@/components/RecordDialog";
+import { RecordDialog, somenteCampos, type FieldSpec } from "@/components/RecordDialog";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -68,9 +68,11 @@ function AdminTreinos() {
 
   const salvar = useMutation({
     mutationFn: async ({ id, values }: { id?: string; values: Record<string, any> }) => {
+      // Só as colunas do formulário (a linha da lista traz o join "modalidades").
+      const payload = somenteCampos(values, campos);
       const { error } = id
-        ? await supabase.from("treinos").update(values as any).eq("id", id)
-        : await supabase.from("treinos").insert(values as any);
+        ? await supabase.from("treinos").update(payload as any).eq("id", id)
+        : await supabase.from("treinos").insert(payload as any);
       if (error) throw error;
     },
     onSuccess: () => {

@@ -26,7 +26,7 @@ import {
 import { formatDateBR, NASCIMENTO_MASCARADO, telefoneValido, tratamentoAluno } from "@/lib/format";
 import { AdminGuard } from "@/components/AdminGuard";
 import { EmptyState, PageTitle } from "@/components/AppShell";
-import { RecordDialog, type FieldSpec } from "@/components/RecordDialog";
+import { RecordDialog, somenteCampos, type FieldSpec } from "@/components/RecordDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -183,6 +183,7 @@ function AdminAlunos() {
     onSuccess: () => {
       toast.success("Conta vinculada à ficha.");
       qc.invalidateQueries({ queryKey: qk.alunos });
+      qc.invalidateQueries({ queryKey: ["admin-alunos"] });
       qc.invalidateQueries({ queryKey: ["admin-contas-sem-ficha"] });
       qc.invalidateQueries({ queryKey: ["admin-relatorio-alunos"] });
     },
@@ -199,7 +200,9 @@ function AdminAlunos() {
 
   const salvar = useMutation({
     mutationFn: async ({ id, values }: { id?: string; values: Record<string, any> }) => {
-      const { data_nascimento, ...rest } = values;
+      // Só as colunas da ficha: a linha da lista traz campos calculados
+      // (código, situação, conta) que não devem ser regravados.
+      const { data_nascimento, ...rest } = somenteCampos(values, camposAluno([]));
       const ficha = { ...rest, plano_id: rest.plano_id || null };
       let alunoId = id;
       if (id) {
@@ -228,6 +231,8 @@ function AdminAlunos() {
     onSuccess: () => {
       toast.success("Ficha salva.");
       qc.invalidateQueries({ queryKey: qk.alunos });
+      qc.invalidateQueries({ queryKey: ["admin-alunos"] });
+      qc.invalidateQueries({ queryKey: ["admin-relatorio-alunos"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -242,6 +247,7 @@ function AdminAlunos() {
       toast.success(v.ativo ? "Ficha reativada." : "Ficha desativada.");
       qc.invalidateQueries({ queryKey: qk.alunos });
       qc.invalidateQueries({ queryKey: ["admin-alunos"] });
+      qc.invalidateQueries({ queryKey: ["admin-relatorio-alunos"] });
     },
     onError: () => toast.error("Não foi possível alterar a situação da ficha."),
   });

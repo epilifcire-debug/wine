@@ -30,6 +30,17 @@ export type FieldSpec = {
   mask?: "telefone";
 };
 
+/**
+ * Mantém só os campos do formulário. A linha usada como `initial` pode trazer
+ * colunas de join (ex.: "modalidades") ou campos calculados que não existem na
+ * tabela, e o Supabase recusa o update inteiro quando recebe um deles.
+ */
+export function somenteCampos(values: Record<string, any>, fields: FieldSpec[]) {
+  const out: Record<string, any> = {};
+  for (const f of fields) if (f.name in values) out[f.name] = values[f.name];
+  return out;
+}
+
 export function RecordDialog({
   title,
   fields,

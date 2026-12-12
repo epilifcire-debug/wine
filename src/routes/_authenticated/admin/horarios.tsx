@@ -8,7 +8,7 @@ import { fetchHorarios, fetchModalidades, fetchOcupacao, qk, type Horario } from
 import { formatDateLong, formatHora, todayISO } from "@/lib/format";
 import { AdminGuard } from "@/components/AdminGuard";
 import { EmptyState, PageTitle } from "@/components/AppShell";
-import { RecordDialog, type FieldSpec } from "@/components/RecordDialog";
+import { RecordDialog, somenteCampos, type FieldSpec } from "@/components/RecordDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -81,7 +81,10 @@ function AdminHorarios() {
 
   const salvar = useMutation({
     mutationFn: async ({ id, values }: { id?: string; values: Record<string, any> }) => {
-      const payload = { ...values, limite_vagas: Number(values.limite_vagas) || 1 };
+      // Envia só as colunas do formulário: a linha da lista traz junto o join
+      // "modalidades", que não existe em horarios e fazia o update falhar.
+      const payload: Record<string, any> = somenteCampos(values, campos);
+      payload.limite_vagas = Number(values.limite_vagas) || 1;
       const { error } = id
         ? await supabase.from("horarios").update(payload as any).eq("id", id)
         : await supabase.from("horarios").insert(payload as any);
