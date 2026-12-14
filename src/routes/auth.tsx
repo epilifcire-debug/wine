@@ -72,7 +72,19 @@ function AuthPage() {
   }
 
   useEffect(() => {
-    if (!authLoading && session && !entrando.current) navigate({ to: "/app", replace: true });
+    if (authLoading || !session || entrando.current) return;
+    // Volta do Google: entra no painel com a onda, como no login normal.
+    let google = false;
+    try {
+      google = sessionStorage.getItem("onda-google") === "1";
+      sessionStorage.removeItem("onda-google");
+    } catch {
+      /* sem storage: entra sem onda */
+    }
+    if (google) {
+      entrando.current = true;
+      irParaPainel();
+    } else navigate({ to: "/app", replace: true });
   }, [authLoading, session, navigate]);
 
   // Volta do Google: tira código/token do endereço assim que a sessão existe.
@@ -91,6 +103,7 @@ function AuthPage() {
     const url = new URL(window.location.href);
     const erro = url.searchParams.get("error_description") ?? new URLSearchParams(url.hash.slice(1)).get("error_description");
     if (erro) {
+      try { sessionStorage.removeItem("onda-google"); } catch { /* sem storage */ }
       toast.error("Não foi possível entrar com o Google.");
       window.history.replaceState(null, "", url.pathname);
     }
@@ -158,11 +171,17 @@ function AuthPage() {
 
   async function handleGoogle() {
     setBusy(true);
+    try {
+      sessionStorage.setItem("onda-google", "1");
+    } catch {
+      /* sem storage: entra sem onda */
+    }
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth` },
     });
     if (error) {
+      try { sessionStorage.removeItem("onda-google"); } catch { /* sem storage */ }
       toast.error("Não foi possível entrar com o Google.");
       setBusy(false);
     }
