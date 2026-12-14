@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -11,6 +11,7 @@ import { Loader2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { erroTelefone, maskTelefone, telefoneValido } from "@/lib/format";
 import { cadastrarConta, entrarComUsuario } from "@/lib/auth-usuario.functions";
+import { ondaTroca } from "@/lib/login-onda";
 
 export const Route = createFileRoute("/auth")({
   component: AuthPage,
@@ -32,6 +33,12 @@ export const Route = createFileRoute("/auth")({
 
 type Mode = "login" | "signup" | "reset";
 
+const PAINEL: Record<Mode, [string, string, string]> = {
+  login: ["Bem-vindo de volta", "Bora treinar", "Entre para ver suas aulas, reservar horários e acompanhar seu plano."],
+  signup: ["Primeira vez aqui?", "Entre pro crew", "Crie sua conta, escolha um plano e reserve sua primeira aula na Atalaia."],
+  reset: ["Esqueceu a senha?", "Sem estresse", "Mandamos um link para o seu e-mail criar uma senha nova."],
+};
+
 function AuthPage() {
   const { session, loading: authLoading } = useAuth();
   const navigate = useNavigate();
@@ -45,6 +52,18 @@ function AuthPage() {
   const cadastrar = useServerFn(cadastrarConta);
   const [busy, setBusy] = useState(false);
   const [enviado, setEnviado] = useState(false);
+  const card = useRef<HTMLDivElement>(null);
+
+  // Troca de tela com a onda; o conteúdo muda quando o card está todo coberto.
+  function trocar(proximo: Mode) {
+    if (!card.current) return setMode(proximo);
+    ondaTroca(card.current, {
+      onMeio: () => {
+        setEnviado(false);
+        setMode(proximo);
+      },
+    }).then((rodou) => rodou && card.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true }));
+  }
 
   useEffect(() => {
     if (!authLoading && session) navigate({ to: "/app", replace: true });
@@ -144,20 +163,29 @@ function AuthPage() {
 
   return (
     <main
-      className="flex min-h-screen flex-col items-center justify-center px-6 py-10"
+      className="flex min-h-screen flex-col items-center justify-center px-4 py-8"
       style={{ backgroundColor: "#000000" }}
     >
-      <div className="w-full max-w-sm">
-        <img
-          src={logo.url}
-          alt="Wine Barbell Club"
-          className="mx-auto w-44"
-          width={512}
-          height={768}
-        />
+      <div ref={card} className={`login-card${mode === "signup" ? " signup" : ""}`}>
+        <div className="login-rim" aria-hidden="true" />
+        <div className="login-brand">
+          <div className="login-chk" aria-hidden="true" />
+          <img src={logo.url} alt="Wine Barbell Club" className="login-logo" width={512} height={768} />
+          <p className="login-tag">{PAINEL[mode][0]}</p>
+          <h1 className="login-title">{PAINEL[mode][1]}</h1>
+          <p className="login-text">{PAINEL[mode][2]}</p>
+        </div>
 
-        <p className="mt-8 text-center text-sm text-muted-foreground">
-          {mode === "signup" ? "Crie sua conta" : mode === "reset" ? "Recupere sua senha" : "Acesse sua conta"}
+        <div className="login-side">
+        <h2 className="font-display text-[44px] leading-none tracking-wide text-foreground">
+          {mode === "signup" ? "Criar conta" : mode === "reset" ? "Recuperar senha" : "Entrar"}
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {mode === "signup"
+            ? "Leva um minuto. Sem confirmação por e-mail."
+            : mode === "reset"
+              ? "Informe o e-mail da sua conta."
+              : "Use seu usuário ou e-mail."}
         </p>
 
         {enviado ? (
@@ -168,17 +196,14 @@ function AuthPage() {
             <Button
               variant="ghost"
               className="mt-4 w-full"
-              onClick={() => {
-                setEnviado(false);
-                setMode("login");
-              }}
+              onClick={() => trocar("login")}
             >
               Voltar para o login
             </Button>
           </div>
         ) : (
           <>
-            <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               {mode === "signup" && (
                 <div className="space-y-1.5">
                   <Label htmlFor="nome">Nome completo</Label>
@@ -296,7 +321,7 @@ function AuthPage() {
                   <button
                     type="button"
                     className="text-muted-foreground underline-offset-4 hover:underline"
-                    onClick={() => setMode("reset")}
+                    onClick={() => trocar("reset")}
                   >
                     Esqueci minha senha
                   </button>
@@ -305,7 +330,7 @@ function AuthPage() {
                     <button
                       type="button"
                       className="font-semibold text-primary"
-                      onClick={() => setMode("signup")}
+                      onClick={() => trocar("signup")}
                     >
                       Criar agora
                     </button>
@@ -316,7 +341,7 @@ function AuthPage() {
                 <button
                   type="button"
                   className="text-muted-foreground underline-offset-4 hover:underline"
-                  onClick={() => setMode("login")}
+                  onClick={() => trocar("login")}
                 >
                   Voltar para o login
                 </button>
@@ -324,6 +349,7 @@ function AuthPage() {
             </div>
           </>
         )}
+        </div>
       </div>
       <p className="mt-6 text-center text-[11px] text-muted-foreground">
         v{__APP_VERSION__}
