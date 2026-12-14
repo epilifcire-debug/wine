@@ -45,25 +45,43 @@ function camada(card: HTMLElement, cls: string, cor: string, z: number) {
  */
 export function ondaTroca(
   card: HTMLElement,
-  { onMeio = () => {}, duracao = 1300, spread = 0.38 }: { onMeio?: () => void; duracao?: number; spread?: number } = {},
+  { onMeio = () => {}, duracao = 1300, spread = 0.38 }: { onMeio?: () => void | Promise<unknown>; duracao?: number; spread?: number } = {},
 ): Promise<boolean> {
   if (card.dataset.ondaRodando) return Promise.resolve(false);
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { onMeio(); return Promise.resolve(true); }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return Promise.resolve(onMeio()).then(() => true);
   card.dataset.ondaRodando = "1";
   const onda = camada(card, "onda-troca", "--onda", 50);
   const borda = camada(card, "onda-troca-borda", "--onda-borda", 49);
-  const oa = rowOffsets(), ob = rowOffsets(), t0 = performance.now();
+  const oa = rowOffsets(), ob = rowOffsets();
+  let t0 = performance.now();
   let trocou = false;
   return new Promise<boolean>((fim) => {
     (function quadro(agora: number) {
       const t = clamp((agora - t0) / duracao);
       onda.style.clipPath = forma(t, t, oa, ob, spread);
       borda.style.clipPath = forma(t + 0.007, t - 0.007, oa, ob, spread);
-      if (!trocou && t >= 0.5) { trocou = true; onMeio(); }
+      if (!trocou && t >= 0.5) {
+        trocou = true;
+        const r = onMeio();
+        // onMeio assíncrono (ex.: carregar a próxima tela): a onda espera coberta e só depois recua.
+        if (r instanceof Promise) {
+          const pausa = performance.now();
+          r.finally(() => { t0 += performance.now() - pausa; requestAnimationFrame(quadro); });
+          return;
+        }
+      }
       if (t < 1) { requestAnimationFrame(quadro); return; }
       onda.remove(); borda.remove();
       delete card.dataset.ondaRodando;
       fim(true);
     })(t0);
   });
+}
+
+/** Onda na tela inteira: cobre tudo, roda onMeio (ex.: ir para o painel) e recua mostrando a tela nova. */
+export function ondaTela(onMeio: () => void | Promise<unknown>, cores = { onda: "#000", borda: "#B49B63" }) {
+  const tela = document.createElement("div");
+  tela.style.cssText = `position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;--onda:${cores.onda};--onda-borda:${cores.borda}`;
+  document.body.appendChild(tela);
+  return ondaTroca(tela, { onMeio }).finally(() => tela.remove());
 }

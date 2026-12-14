@@ -11,7 +11,7 @@ import { Loader2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { erroTelefone, maskTelefone, telefoneValido } from "@/lib/format";
 import { cadastrarConta, entrarComUsuario } from "@/lib/auth-usuario.functions";
-import { ondaTroca } from "@/lib/login-onda";
+import { ondaTela, ondaTroca } from "@/lib/login-onda";
 
 export const Route = createFileRoute("/auth")({
   component: AuthPage,
@@ -53,6 +53,12 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [enviado, setEnviado] = useState(false);
   const card = useRef<HTMLDivElement>(null);
+  const entrando = useRef(false);
+
+  // Depois de entrar: a onda cobre a tela, o painel carrega por baixo e a onda recua já nele.
+  function irParaPainel() {
+    return ondaTela(() => navigate({ to: "/app", replace: true }));
+  }
 
   // Troca de tela com a onda; o conteúdo muda quando o card está todo coberto.
   function trocar(proximo: Mode) {
@@ -66,7 +72,7 @@ function AuthPage() {
   }
 
   useEffect(() => {
-    if (!authLoading && session) navigate({ to: "/app", replace: true });
+    if (!authLoading && session && !entrando.current) navigate({ to: "/app", replace: true });
   }, [authLoading, session, navigate]);
 
   // Volta do Google: tira código/token do endereço assim que a sessão existe.
@@ -93,6 +99,7 @@ function AuthPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+    entrando.current = mode !== "reset"; // segura o redirecionamento automático até a onda cobrir a tela
     try {
       if (mode === "login") {
         const login = email.trim();
@@ -104,7 +111,7 @@ function AuthPage() {
           const { error } = await supabase.auth.setSession(sessao);
           if (error) throw error;
         }
-        navigate({ to: "/app", replace: true });
+        await irParaPainel();
       } else if (mode === "signup") {
         if (!telefoneValido(telefone)) {
           throw new Error(erroTelefone(telefone) ?? "Informe seu WhatsApp com DDD.");
@@ -115,7 +122,7 @@ function AuthPage() {
         const { error } = await supabase.auth.setSession(sessao);
         if (error) throw error;
         toast.success("Conta criada! Bem-vindo ao Wine Barbell Club.");
-        navigate({ to: "/app", replace: true });
+        await irParaPainel();
       } else {
         const { error } = await supabase.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/reset-password`,
@@ -125,6 +132,7 @@ function AuthPage() {
         toast.success("Enviamos um link de recuperação para seu e-mail.");
       }
     } catch (err) {
+      entrando.current = false;
       let msg = err instanceof Error ? err.message : "Erro inesperado";
       try {
         const zod = JSON.parse(msg);
