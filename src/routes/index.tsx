@@ -312,6 +312,11 @@ function Index() {
         <p className="mt-1">
           {SITE.razaoSocial} · CNPJ {SITE.cnpj}
         </p>
+        <p className="mt-1">
+          <a href="/privacidade" className="hover:text-white">
+            Política de privacidade
+          </a>
+        </p>
         <p className="mt-2">
           by:{" "}
           <a href="https://www.efcsys.com" target="_blank" rel="noopener noreferrer" className="hover:text-white">

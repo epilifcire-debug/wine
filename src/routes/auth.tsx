@@ -73,41 +73,8 @@ function AuthPage() {
 
   useEffect(() => {
     if (authLoading || !session || entrando.current) return;
-    // Volta do Google: entra no painel com a onda, como no login normal.
-    let google = false;
-    try {
-      google = sessionStorage.getItem("onda-google") === "1";
-      sessionStorage.removeItem("onda-google");
-    } catch {
-      /* sem storage: entra sem onda */
-    }
-    if (google) {
-      entrando.current = true;
-      irParaPainel();
-    } else navigate({ to: "/app", replace: true });
+    navigate({ to: "/app", replace: true });
   }, [authLoading, session, navigate]);
-
-  // Volta do Google: tira código/token do endereço assim que a sessão existe.
-  useEffect(() => {
-    if (!session) return;
-    const url = new URL(window.location.href);
-    if (url.hash.includes("access_token") || url.searchParams.has("code")) {
-      url.hash = "";
-      url.searchParams.delete("code");
-      window.history.replaceState(null, "", url.pathname + url.search);
-    }
-  }, [session]);
-
-  // Erro na volta do Google (ex.: acesso negado).
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const erro = url.searchParams.get("error_description") ?? new URLSearchParams(url.hash.slice(1)).get("error_description");
-    if (erro) {
-      try { sessionStorage.removeItem("onda-google"); } catch { /* sem storage */ }
-      toast.error("Não foi possível entrar com o Google.");
-      window.history.replaceState(null, "", url.pathname);
-    }
-  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -165,27 +132,21 @@ function AuthPage() {
     }
   }
 
-  // Google direto pelo Supabase (fora do Lovable). Só aparece quando o
-  // provedor estiver configurado: VITE_GOOGLE_LOGIN=1 no .env.
+  // Google pelo botão do próprio Google (GIS): a tela de contas mostra o domínio
+  // do Wine, não o do Supabase. Só aparece com VITE_GOOGLE_LOGIN=1 no .env.
   const googleAtivo = import.meta.env.VITE_GOOGLE_LOGIN === "1";
 
-  async function handleGoogle() {
+  async function handleGoogle(token: string, nonce: string) {
     setBusy(true);
-    try {
-      sessionStorage.setItem("onda-google", "1");
-    } catch {
-      /* sem storage: entra sem onda */
-    }
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/auth` },
-    });
+    entrando.current = true;
+    const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token, nonce });
     if (error) {
-      try { sessionStorage.removeItem("onda-google"); } catch { /* sem storage */ }
+      entrando.current = false;
       toast.error("Não foi possível entrar com o Google.");
       setBusy(false);
+      return;
     }
-    // Sem erro, o navegador vai para o Google e volta logado.
+    await irParaPainel();
   }
 
   return (
@@ -329,16 +290,7 @@ function AuthPage() {
                   </span>
                   <span className="h-px flex-1 bg-border" />
                 </div>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="w-full"
-                  onClick={handleGoogle}
-                  disabled={busy}
-                >
-                  <GoogleIcon />
-                  Entrar com Google
-                </Button>
+                <BotaoGoogle onCredencial={handleGoogle} disabled={busy} />
               </>
             )}
 
@@ -381,26 +333,98 @@ function AuthPage() {
       <p className="mt-6 text-center text-[11px] text-muted-foreground">
         v{__APP_VERSION__}
       </p>
+      <a href="/privacidade" className="mt-1 text-center text-[11px] text-muted-foreground underline-offset-4 hover:underline">
+        Política de privacidade
+      </a>
     </main>
   );
 }
 
-function GoogleIcon() {
+// Client ID do OAuth (público por natureza; vai no navegador de qualquer jeito).
+const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+  "462534113463-t2lrtopm4ahlhqur7oae7rv6fuha7cg3.apps.googleusercontent.com";
+
+type Gsi = {
+  accounts: {
+    id: {
+      initialize: (o: Record<string, unknown>) => void;
+      renderButton: (el: HTMLElement, o: Record<string, unknown>) => void;
+    };
+  };
+};
+
+let gsiPromise: Promise<Gsi> | null = null;
+function carregarGsi(): Promise<Gsi> {
+  const w = window as unknown as { google?: Gsi };
+  if (w.google?.accounts?.id) return Promise.resolve(w.google);
+  gsiPromise ??= new Promise<Gsi>((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = () => (w.google ? resolve(w.google) : reject(new Error("GIS")));
+    s.onerror = () => {
+      gsiPromise = null;
+      reject(new Error("GIS"));
+    };
+    document.head.appendChild(s);
+  });
+  return gsiPromise;
+}
+
+async function sha256Hex(texto: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function BotaoGoogle({
+  onCredencial,
+  disabled,
+}: {
+  onCredencial: (token: string, nonce: string) => void;
+  disabled: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const cb = useRef(onCredencial);
+  cb.current = onCredencial;
+
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const google = await carregarGsi();
+        // O Google recebe o hash; o Supabase confere com o nonce original.
+        const nonce = crypto.randomUUID();
+        const hash = await sha256Hex(nonce);
+        if (!vivo || !ref.current) return;
+        google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          nonce: hash,
+          ux_mode: "popup",
+          callback: (r: { credential?: string }) => r.credential && cb.current(r.credential, nonce),
+        });
+        google.accounts.id.renderButton(ref.current, {
+          theme: "filled_black",
+          size: "large",
+          shape: "pill",
+          text: "continue_with",
+          locale: "pt-BR",
+          width: Math.min(ref.current.offsetWidth || 320, 400),
+        });
+      } catch {
+        if (vivo) toast.error("Não foi possível carregar o login com Google.");
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
   return (
-    <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true">
-      <path
-        fill="#4285F4"
-        d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.7v3h3.9c2.3-2.1 3.5-5.2 3.5-8.9Z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 24c3.2 0 5.9-1.1 7.9-2.9l-3.9-3c-1.1.7-2.4 1.2-4 1.2-3.1 0-5.7-2.1-6.6-4.9H1.4v3.1A12 12 0 0 0 12 24Z"
-      />
-      <path fill="#FBBC05" d="M5.4 14.4a7.2 7.2 0 0 1 0-4.6V6.7H1.4a12 12 0 0 0 0 10.8l4-3.1Z" />
-      <path
-        fill="#EA4335"
-        d="M12 4.7c1.8 0 3.3.6 4.5 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0A12 12 0 0 0 1.4 6.7l4 3.1C6.3 6.9 8.9 4.7 12 4.7Z"
-      />
-    </svg>
+    <div
+      ref={ref}
+      className="flex min-h-11 w-full justify-center"
+      style={disabled ? { pointerEvents: "none", opacity: 0.6 } : undefined}
+    />
   );
 }
