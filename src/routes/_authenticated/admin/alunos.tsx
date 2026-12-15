@@ -113,6 +113,7 @@ const campos: FieldSpec[] = [
 
 const FILTROS = [
   { value: "todos", label: "Todos" },
+  { value: "ativos", label: "Com plano ativo" },
   { value: "sem_plano", label: "Sem plano" },
   { value: "proximo_vencimento", label: "Próximos do vencimento" },
   { value: "vencidos", label: "Planos vencidos" },
@@ -274,6 +275,8 @@ function AdminAlunos() {
     const inativa = a.ativo === false;
     if (situacao === "inativos" ? !inativa : inativa) return false;
     switch (filtro) {
+      case "ativos":
+        return st === "ativo";
       case "sem_plano":
         return !a.plano_id && (!st || st === "cancelado");
       case "proximo_vencimento":
@@ -447,7 +450,7 @@ function AdminAlunos() {
                       <span>
                         Cadastro:{" "}
                         <span className="text-primary">
-                          {formatDateBR(a.created_at?.slice(0, 10)) || "Não informado"}
+                          {formatDateBR(a.created_at) || "Não informado"}
                         </span>
                       </span>
                       <span>

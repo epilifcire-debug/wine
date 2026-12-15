@@ -7,7 +7,14 @@ export function maskNascimento(data?: string | null) {
 
 export function formatDateBR(value?: string | null) {
   if (!value) return "—";
-  const [y, m, d] = value.slice(0, 10).split("-");
+  // Data com hora (ex.: pago_em, data_envio) vem em UTC: converte para o dia em Brasília,
+  // senão o que acontece depois das 21h aparece com o dia seguinte.
+  let base = value;
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(value)) {
+    const instante = new Date(value);
+    if (!Number.isNaN(instante.getTime())) base = dataISOBrasilia(instante);
+  }
+  const [y, m, d] = base.slice(0, 10).split("-");
   if (!y || !m || !d) return value;
   return `${d}/${m}/${y}`;
 }

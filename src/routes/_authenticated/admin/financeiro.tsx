@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { listarUsuarios, type UsuarioAdmin } from "@/lib/admin-users.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -190,6 +192,20 @@ function AdminFinanceiro() {
 
   const nomePlano = (id?: string | null) => planos.find((p) => p.id === id)?.nome ?? "Sem plano";
 
+  // "Registrado por" guarda o id da conta: mostra o nome de quem registrou.
+  const listarContas = useServerFn(listarUsuarios);
+  const { data: contas = [] } = useQuery<UsuarioAdmin[]>({
+    queryKey: ["admin-usuarios"],
+    queryFn: () => listarContas(),
+    enabled: Boolean(alunoId),
+  });
+  const nomeConta = (id?: string | null) => {
+    if (!id) return "—";
+    if (contas.length === 0) return "…";
+    const c = contas.find((u) => u.id === id);
+    return c ? c.nome || c.email || "Conta sem nome" : "Conta removida";
+  };
+
   // Só fichas ativas aparecem no Financeiro; inativas ficam na aba Inativos de Alunos.
   const lista = (alunos as any[]).filter((a) => a.ativo !== false).filter((a) =>
     `${a.nome} ${a.email ?? ""} ${a.codigo_wbc ?? ""} ${a.telefone ?? ""}`.toLowerCase().includes(busca.toLowerCase()),
@@ -306,7 +322,7 @@ function AdminFinanceiro() {
                 {pagamentos.map((p) => (
                   <article key={p.id} className="surface-panel px-4 py-3 text-sm">
                     <p className="font-semibold text-foreground">{formatDateBR(p.pago_em)} · {nomePlano(p.plano_id)} · {precoBRL(p.valor_centavos)}</p>
-                    <p className="text-muted-foreground">{p.forma_pagamento === "presencial" ? "Presencial" : p.forma_pagamento} · {p.status === "pago" ? "Pago" : p.status} · Registrado por: {p.registrado_por}</p>
+                    <p className="text-muted-foreground">{p.forma_pagamento === "presencial" ? "Presencial" : p.forma_pagamento} · {p.status === "pago" ? "Pago" : p.status} · Registrado por: {nomeConta(p.registrado_por)}</p>
                   </article>
                 ))}
               </div>
@@ -348,7 +364,7 @@ function AdminFinanceiro() {
                         {eventoLabel[h.tipo as keyof typeof eventoLabel] ?? h.tipo}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {formatDateBR(String(h.created_at).slice(0, 10))}
+                        {formatDateBR(String(h.created_at))}
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">

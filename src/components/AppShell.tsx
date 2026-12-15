@@ -245,6 +245,21 @@ function NavigationSidebar({ groups, path, isAdmin }: { groups: NavigationGroup[
           </SidebarFooter>
         </>
       )}
+      {/* Assinatura e versão: confirmam se o deploy atualizou. */}
+      <div className="px-3 pb-3 pt-1 text-center text-[11px] leading-tight text-muted-foreground group-data-[collapsible=icon]:hidden">
+        <p>
+          by:{" "}
+          <a
+            href="https://www.efcsys.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-foreground"
+          >
+            efcsys
+          </a>
+        </p>
+        <p className="mt-0.5 text-[10px]">v{__APP_VERSION__}</p>
+      </div>
       <SidebarRail />
     </Sidebar>
   );

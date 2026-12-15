@@ -9,6 +9,8 @@ import { formatDateLong, formatHora, todayISO } from "@/lib/format";
 import { AdminGuard } from "@/components/AdminGuard";
 import { EmptyState, PageTitle } from "@/components/AppShell";
 import { RecordDialog, somenteCampos, type FieldSpec } from "@/components/RecordDialog";
+import { useServerFn } from "@tanstack/react-start";
+import { listarUsuarios, type UsuarioAdmin } from "@/lib/admin-users.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -63,6 +65,19 @@ function AdminHorarios() {
     queryFn: () => fetchHorarios(true),
   });
   const { data: ocupacao } = useQuery({ queryKey: ["ocupacao"], queryFn: fetchOcupacao });
+  // Contas que podem dar aula: a aula ligada a uma delas aparece em "Minhas aulas"
+  // dessa pessoa, que pode marcar presença.
+  const listar = useServerFn(listarUsuarios);
+  const { data: usuarios = [] } = useQuery<UsuarioAdmin[]>({
+    queryKey: ["admin-usuarios"],
+    queryFn: () => listar(),
+  });
+  const professores = usuarios
+    .filter((u) => u.perfil === "professor" || u.perfil === "admin")
+    .map((u) => ({
+      value: u.id,
+      label: `${u.nome}${u.perfil === "admin" ? " (administrador)" : ""}`,
+    }));
 
   const campos: FieldSpec[] = [
     {
@@ -73,6 +88,13 @@ function AdminHorarios() {
       options: modalidades.map((m) => ({ value: m.id, label: m.nome })),
     },
     { name: "instrutor", label: "Professor (texto livre)", required: true, maxLength: 80 },
+    {
+      name: "professor_user_id",
+      label: "Conta do professor",
+      type: "select",
+      options: professores,
+      hint: "A aula aparece em Minhas aulas dessa conta, que pode marcar presença. O admin também marca na Agenda.",
+    },
     { name: "data", label: "Data", type: "date", required: true },
     { name: "horario", label: "Horário", type: "time", required: true },
     { name: "limite_vagas", label: "Limite de vagas", type: "number", required: true },
@@ -85,6 +107,7 @@ function AdminHorarios() {
       // "modalidades", que não existe em horarios e fazia o update falhar.
       const payload: Record<string, any> = somenteCampos(values, campos);
       payload.limite_vagas = Number(values.limite_vagas) || 1;
+      payload.professor_user_id = values.professor_user_id || null;
       const { error } = id
         ? await supabase.from("horarios").update(payload as any).eq("id", id)
         : await supabase.from("horarios").insert(payload as any);
@@ -155,10 +178,12 @@ function AdminHorarios() {
           <div className="flex gap-2">
           <RecorrenciaDialog
             modalidades={modalidades.map((m) => ({ value: m.id, label: m.nome }))}
+            professores={professores}
             onSubmit={(payload) => criarVarias.mutateAsync(payload)}
           />
           <NovaAulaDialog
             modalidades={modalidades.map((m) => ({ value: m.id, label: m.nome }))}
+            professores={professores}
             checarConflitos={(data, horario) => conflitosDe(data, horario)}
             onConflito={setConflitos}
             onSubmit={(payload) => criarVarias.mutateAsync(payload)}
@@ -277,11 +302,13 @@ function toISO(d: Date) {
 
 function NovaAulaDialog({
   modalidades,
+  professores,
   checarConflitos,
   onConflito,
   onSubmit,
 }: {
   modalidades: { value: string; label: string }[];
+  professores: { value: string; label: string }[];
   checarConflitos: (data: string, horario: string) => Horario[];
   onConflito: (conflitos: Horario[]) => void;
   onSubmit: (payload: Record<string, any>[]) => Promise<void>;
@@ -292,6 +319,7 @@ function NovaAulaDialog({
   const [form, setForm] = useState({
     modalidade_id: "",
     instrutor: "",
+    professor_user_id: "",
     horario: "",
     limite_vagas: 10,
     observacoes: "",
@@ -319,6 +347,7 @@ function NovaAulaDialog({
         ordenadas.map((d) => ({
           modalidade_id: form.modalidade_id,
           instrutor: form.instrutor,
+          professor_user_id: form.professor_user_id || null,
           horario: form.horario,
           limite_vagas: Number(form.limite_vagas) || 1,
           observacoes: form.observacoes || null,
@@ -342,6 +371,7 @@ function NovaAulaDialog({
           setForm({
             modalidade_id: "",
             instrutor: "",
+            professor_user_id: "",
             horario: "",
             limite_vagas: 10,
             observacoes: "",
@@ -387,6 +417,13 @@ function NovaAulaDialog({
               onChange={(e) => set("instrutor", e.target.value)}
             />
           </div>
+
+          <ContaProfessor
+            id="na-conta"
+            professores={professores}
+            value={form.professor_user_id}
+            onChange={(v) => set("professor_user_id", v)}
+          />
 
           <div className="space-y-1.5">
             <Label>Datas das aulas</Label>
@@ -483,9 +520,11 @@ function datasDaSerie(inicio: string, fim: string, intervalo: number) {
 
 function RecorrenciaDialog({
   modalidades,
+  professores,
   onSubmit,
 }: {
   modalidades: { value: string; label: string }[];
+  professores: { value: string; label: string }[];
   onSubmit: (payload: Record<string, any>[]) => Promise<void>;
 }) {
   const hoje = todayISO();
@@ -496,6 +535,7 @@ function RecorrenciaDialog({
     fim: somarDias(hoje, 29),
     horarios: [""],
     instrutor: "Equipe WBC",
+    professor_user_id: "",
     limite_vagas: 10,
     observacoes: "",
   });
@@ -554,6 +594,7 @@ function RecorrenciaDialog({
           payload.push({
             modalidade_id: form.modalidade_id,
             instrutor: form.instrutor.trim() || "Equipe WBC",
+            professor_user_id: form.professor_user_id || null,
             horario,
             limite_vagas: Number(form.limite_vagas) || 1,
             observacoes: form.observacoes.trim() || null,
@@ -729,6 +770,12 @@ function RecorrenciaDialog({
                   onChange={(e) => set("instrutor", e.target.value)}
                 />
               </div>
+              <ContaProfessor
+                id="rc-conta"
+                professores={professores}
+                value={form.professor_user_id}
+                onChange={(v) => set("professor_user_id", v)}
+              />
               <div className="space-y-1.5">
                 <Label htmlFor="rc-vagas">Limite de vagas</Label>
                 <Input
@@ -778,5 +825,40 @@ function RecorrenciaDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Liga a aula a uma conta de professor, para ela marcar presença em "Minhas aulas". */
+function ContaProfessor({
+  id,
+  professores,
+  value,
+  onChange,
+}: {
+  id: string;
+  professores: { value: string; label: string }[];
+  value: string;
+  onChange: (valor: string) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>Conta do professor</Label>
+      <select
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground"
+      >
+        <option value="">Nenhuma (presença só pela Agenda do admin)</option>
+        {professores.map((p) => (
+          <option key={p.value} value={p.value}>
+            {p.label}
+          </option>
+        ))}
+      </select>
+      <p className="text-[11px] text-muted-foreground">
+        A aula aparece em Minhas aulas dessa conta, que pode marcar presença.
+      </p>
+    </div>
   );
 }

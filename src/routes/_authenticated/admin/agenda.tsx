@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { WhatsAppButton } from "@/components/WhatsAppButton";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useState } from "react";
 import { ChevronDown, Users } from "lucide-react";
-import { fetchHorarios, fetchReservasDetalhadas, qk } from "@/lib/queries";
+import { fetchHorarios, fetchReservasDetalhadas, marcarPresenca, qk } from "@/lib/queries";
 import { formatDateLong, formatHora, tratamentoAluno } from "@/lib/format";
 import { AdminGuard } from "@/components/AdminGuard";
 import { EmptyState, PageTitle } from "@/components/AppShell";
@@ -34,6 +35,17 @@ export const Route = createFileRoute("/_authenticated/admin/agenda")({
 function AdminAgenda() {
   const [futuras, setFuturas] = useState(true);
   const [aberta, setAberta] = useState<string | null>(null);
+  const qc = useQueryClient();
+
+  const presenca = useMutation({
+    mutationFn: ({ id, valor }: { id: string; valor: "presente" | "falta" | "pendente" }) =>
+      marcarPresenca(id, valor),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["reservas-detalhadas"] });
+      qc.invalidateQueries({ queryKey: ["assiduidade"] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const { data: horarios = [], isLoading } = useQuery({
     queryKey: [...qk.horarios, futuras],
@@ -43,6 +55,9 @@ function AdminAgenda() {
     queryKey: ["reservas-detalhadas"],
     queryFn: fetchReservasDetalhadas,
   });
+
+  // Em "Ver todas", as aulas mais recentes vêm primeiro (é onde se marca presença).
+  const aulas = futuras ? horarios : [...horarios].reverse();
 
   const porHorario = new Map<string, any[]>();
   for (const r of reservas) {
@@ -69,7 +84,7 @@ function AdminAgenda() {
         <EmptyState>Nenhuma aula cadastrada.</EmptyState>
       ) : (
         <div className="space-y-2">
-          {horarios.map((h) => {
+          {aulas.map((h) => {
             const alunos = porHorario.get(h.id) ?? [];
             const open = aberta === h.id;
             return (
@@ -117,13 +132,43 @@ function AdminAgenda() {
                     ) : (
                       <ul className="space-y-1.5 text-sm">
                         {alunos.map((r) => (
-                          <li key={r.id} className="flex items-center justify-between gap-3">
-                            <span className="truncate text-foreground">
+                          <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+                            <span className="min-w-0 truncate text-foreground">
                               {r.alunos?.nome ?? tratamentoAluno((r.alunos as any)?.genero)}
                             </span>
                             <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
                               {r.alunos?.telefone ?? r.alunos?.email ?? "—"}
                               <WhatsAppButton telefone={r.alunos?.telefone} nome={r.alunos?.nome} />
+                            </span>
+                            <span className="flex w-full justify-end gap-1.5">
+                              <Button
+                                size="sm"
+                                variant={r.presenca === "presente" ? "default" : "outline"}
+                                disabled={presenca.isPending}
+                                aria-pressed={r.presenca === "presente"}
+                                onClick={() =>
+                                  presenca.mutate({
+                                    id: r.id,
+                                    valor: r.presenca === "presente" ? "pendente" : "presente",
+                                  })
+                                }
+                              >
+                                Presente
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant={r.presenca === "falta" ? "destructive" : "outline"}
+                                disabled={presenca.isPending}
+                                aria-pressed={r.presenca === "falta"}
+                                onClick={() =>
+                                  presenca.mutate({
+                                    id: r.id,
+                                    valor: r.presenca === "falta" ? "pendente" : "falta",
+                                  })
+                                }
+                              >
+                                Falta
+                              </Button>
                             </span>
                           </li>
                         ))}

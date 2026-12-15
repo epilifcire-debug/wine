@@ -204,7 +204,7 @@ function MeuPlanoFinanceiro() {
                     {eventoLabel[h.tipo as keyof typeof eventoLabel] ?? h.tipo}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {formatDateBR(String(h.created_at).slice(0, 10))}
+                    {formatDateBR(String(h.created_at))}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">

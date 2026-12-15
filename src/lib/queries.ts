@@ -189,7 +189,7 @@ export async function fetchAlunos() {
 export async function fetchReservasDetalhadas() {
   const { data, error } = await supabase
     .from("reservas")
-    .select("id, status, horario_id, alunos(id, nome, telefone, email, genero)")
+    .select("id, status, presenca, horario_id, alunos(id, nome, telefone, email, genero)")
     .eq("status", "confirmada");
   if (error) throw error;
   return (data ?? []) as any[];
