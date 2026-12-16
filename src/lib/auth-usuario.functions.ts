@@ -42,6 +42,9 @@ async function entrar(email: string, senha: string) {
 
 const ERRO_LOGIN = "Usuário, e-mail ou senha incorretos.";
 
+/** ilike sem curinga: "_" e "%" do nome de usuário valem como letra, não como "qualquer caractere". */
+const exato = (v: string) => v.replace(/[\\%_]/g, (c) => `\\${c}`);
+
 /** Entra com nome de usuário (o e-mail nunca volta para o navegador). */
 export const entrarComUsuario = createServerFn({ method: "POST" })
   .inputValidator((data) =>
@@ -52,7 +55,7 @@ export const entrarComUsuario = createServerFn({ method: "POST" })
     const { data: perfil } = await supabaseAdmin
       .from("profiles")
       .select("id")
-      .ilike("username", data.usuario.toLowerCase())
+      .ilike("username", exato(data.usuario.toLowerCase()))
       .maybeSingle();
     if (!perfil) throw new Error(ERRO_LOGIN);
 
@@ -86,7 +89,7 @@ export const cadastrarConta = createServerFn({ method: "POST" })
     const { data: existente } = await supabaseAdmin
       .from("profiles")
       .select("id")
-      .ilike("username", data.usuario)
+      .ilike("username", exato(data.usuario))
       .maybeSingle();
     if (existente) throw new Error("Este nome de usuário já está em uso.");
 

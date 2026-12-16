@@ -93,7 +93,7 @@ export function PwaManager() {
     };
 
     let timer: number | undefined;
-    // shortcut: a versão vai no endereço do sw.js (?v=), então uma aba aberta há horas só percebe a versão nova quando outra aba abre o app; se precisar avisar nesse caso, gravar a versão dentro do sw.js no build.
+    let verificar: (() => void) | undefined;
     navigator.serviceWorker
       .register(`/sw.js?v=${encodeURIComponent(__APP_VERSION__)}`, { scope: "/" })
       .then((reg) => {
@@ -105,12 +105,33 @@ export function PwaManager() {
             if (novo.state === "installed" && navigator.serviceWorker.controller) oferecer(novo);
           });
         });
-        timer = window.setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+        // O sw.js leva a versão no endereço, então reg.update() sozinho nunca acha versão nova numa aba aberta.
+        // Pergunta ao servidor qual versão está no ar e, se mudou, registra o sw.js da versão nova (dispara o cartão).
+        const conferir = async () => {
+          if (!navigator.onLine) return;
+          try {
+            const r = await fetch("/health", { cache: "no-store" });
+            const { versao } = (await r.json()) as { versao?: string };
+            if (versao && versao !== __APP_VERSION__) {
+              await navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(versao)}`, { scope: "/" });
+            } else {
+              await reg.update();
+            }
+          } catch {
+            /* sem conexão: tenta na próxima */
+          }
+        };
+        verificar = () => {
+          if (document.visibilityState === "visible") void conferir();
+        };
+        document.addEventListener("visibilitychange", verificar);
+        timer = window.setInterval(() => void conferir(), 30 * 60 * 1000);
       })
       .catch((err) => console.warn("Service worker não registrado:", err));
 
     return () => {
       navigator.serviceWorker.removeEventListener("controllerchange", aoTrocar);
+      if (verificar) document.removeEventListener("visibilitychange", verificar);
       window.clearInterval(timer);
     };
   }, []);

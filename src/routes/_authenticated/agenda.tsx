@@ -57,7 +57,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EmptyState, PageTitle } from "@/components/AppShell";
-import { ehDiaAcessoLivre } from "@/lib/plano-format";
+import { diaIsoSemana, ehDiaAcessoLivre } from "@/lib/plano-format";
 
 export const Route = createFileRoute("/_authenticated/agenda")({
   component: Agenda,
@@ -114,19 +114,30 @@ function Agenda() {
   const vencimento =
     contratosVigentes.map((c) => c.proximo_vencimento as string).sort().at(-1) ?? null;
 
-  const { data: dayUsesDisponiveis = 0, isPending: dayUsesPendentes } = useQuery({
+  const { data: dayUsesLista = [], isPending: dayUsesPendentes } = useQuery({
     queryKey: ["day-uses", "disponiveis", aluno?.id],
     enabled: Boolean(aluno?.id),
     queryFn: async () => {
-      const { count, error } = await supabase
+      const { data, error } = await supabase
         .from("day_uses")
-        .select("id", { count: "exact", head: true })
+        .select("id, validade, planos(dias_permitidos, modalidades_permitidas)")
         .eq("aluno_id", aluno?.id ?? "")
         .eq("status", "disponivel");
       if (error) throw error;
-      return count ?? 0;
+      return (data ?? []) as any[];
     },
   });
+  const dayUsesDisponiveis = dayUsesLista.length;
+  /** Day Uses que valem para esta aula: dentro da validade e nos dias/turmas do plano do Day Use. */
+  const dayUsesParaAula = (h: Horario) =>
+    dayUsesLista.filter((d) => {
+      if (d.validade && h.data && d.validade < h.data.slice(0, 10)) return false;
+      const dias: number[] = (d.planos?.dias_permitidos ?? []).map(Number);
+      if (h.data && dias.length > 0 && !dias.includes(diaIsoSemana(h.data))) return false;
+      const turmas: string[] = d.planos?.modalidades_permitidas ?? [];
+      if (h.modalidade_id && turmas.length > 0 && !turmas.includes(h.modalidade_id)) return false;
+      return true;
+    }).length;
 
   const { data: espera = [] } = useQuery({
     queryKey: ["lista-espera", aluno?.id],
@@ -188,7 +199,7 @@ function Agenda() {
       contratoVigente,
       vencimento,
       reservas: reservas as any[],
-      dayUsesDisponiveis,
+      dayUsesDisponiveis: dayUsesParaAula(h),
       horario: h,
       ocupadas: ocupacao?.get(h.id) ?? 0,
     });

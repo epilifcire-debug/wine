@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { isoLocal, todayISO } from "./format";
+import { dataISOBrasilia, isoLocal, todayISO } from "./format";
 
 export type Modalidade = {
   id: string;
@@ -105,17 +105,11 @@ export async function fetchHorarios(fromToday = true) {
   return (data ?? []) as Horario[];
 }
 
+/** Vagas ocupadas por aula (contadas no servidor; o aluno não enxerga a reserva dos outros). */
 export async function fetchOcupacao() {
-  const { data, error } = await supabase
-    .from("reservas")
-    .select("horario_id, status")
-    .eq("status", "confirmada");
-  if (error) throw error;
-  const map = new Map<string, number>();
-  for (const row of data ?? []) {
-    map.set(row.horario_id, (map.get(row.horario_id) ?? 0) + 1);
-  }
-  return map;
+  const { contarOcupacao } = await import("./ocupacao.functions");
+  const contagem = await contarOcupacao();
+  return new Map<string, number>(Object.entries(contagem));
 }
 
 export async function fetchMinhasReservas(alunoId?: string) {
@@ -189,8 +183,10 @@ export async function fetchAlunos() {
 export async function fetchReservasDetalhadas() {
   const { data, error } = await supabase
     .from("reservas")
-    .select("id, status, presenca, horario_id, alunos(id, nome, telefone, email, genero)")
-    .eq("status", "confirmada");
+    .select("id, status, presenca, horario_id, alunos(id, nome, telefone, email, genero), horarios!inner(data)")
+    .eq("status", "confirmada")
+    // só aulas recentes e futuras: o histórico todo passaria do limite de 1000 linhas do banco
+    .gte("horarios.data", dataISOBrasilia(new Date(Date.now() - 60 * 86_400_000)));
   if (error) throw error;
   return (data ?? []) as any[];
 }
@@ -214,6 +210,8 @@ export async function fetchAulasProfessor(userId?: string) {
     .from("horarios")
     .select("*, modalidades(nome)")
     .eq("professor_user_id", userId)
+    // últimos 7 dias em diante: o histórico antigo não precisa aparecer (e não estoura o limite de linhas)
+    .gte("data", dataISOBrasilia(new Date(Date.now() - 7 * 86_400_000)))
     .order("data", { ascending: true })
     .order("horario", { ascending: true });
   if (error) throw error;
@@ -251,9 +249,9 @@ export async function fazerCheckin(reservaId: string) {
   if (error) throw error;
 }
 
-/** Data/hora de início da aula como Date local. */
+/** Data/hora de início da aula (horário de Brasília, UTC-3), qualquer que seja o fuso do celular. */
 export function inicioAula(data: string, horario: string) {
-  return new Date(`${data.slice(0, 10)}T${horario.slice(0, 8)}`);
+  return new Date(`${data.slice(0, 10)}T${horario.slice(0, 8)}-03:00`);
 }
 
 /** Check-in liberado de 3h antes até 1h depois do início. */

@@ -298,8 +298,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!loading && isAdmin && !path.startsWith("/admin")) {
       navigate({ to: "/admin", replace: true });
+    } else if (!loading && !isAdmin && isProfessor && (path === "/app" || path === "/planos")) {
+      // professor não tem plano: o início dele é a lista de aulas
+      navigate({ to: "/professor/aulas", replace: true });
     }
-  }, [loading, isAdmin, path, navigate]);
+  }, [loading, isAdmin, isProfessor, path, navigate]);
 
   // Admins têm o mesmo menu do Administrador Master; só a conta master é protegida.
   const groups = isAdmin

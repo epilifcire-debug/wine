@@ -156,11 +156,13 @@ function MeuPlanoFinanceiro() {
               <dd className="text-foreground">
                 {plano?.acesso_livre
                   ? "Acesso livre"
-                  : plano?.limite_semanal
-                    ? `${plano.limite_semanal}/semana${plano.limite_mensal ? ` · ${plano.limite_mensal}/mês` : ""}`
-                    : plano?.ilimitado
-                      ? "Ilimitado"
-                      : "0 aulas"}
+                  : plano?.ilimitado
+                    ? "Ilimitado"
+                    : plano?.limite_semanal
+                      ? `${plano.limite_semanal}/semana${plano.limite_mensal ? ` · ${plano.limite_mensal}/mês` : ""}`
+                      : plano?.limite_mensal
+                        ? `${plano.limite_mensal}/mês`
+                        : "—"}
               </dd>
             </div>
             <div>

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { CheckCircle2, Clock } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { fazerCheckin, fetchMinhasReservas, janelaCheckin, qk } from "@/lib/queries";
-import { formatDateLong, formatHora } from "@/lib/format";
+import { formatDateLong, formatHora, todayISO } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -55,7 +55,13 @@ function CheckinPage() {
     onError: (e: any) => toast.error(e?.message ?? "Não foi possível fazer o check-in."),
   });
 
-  const ativas = (reservas as any[]).filter((r) => r.status === "confirmada" && r.horarios);
+  // Só aulas de hoje em diante que não foram canceladas, da mais próxima para a mais distante.
+  const hoje = todayISO();
+  const ativas = (reservas as any[])
+    .filter((r) => r.status === "confirmada" && r.horarios && !r.horarios.cancelada && r.horarios.data >= hoje)
+    .sort((a, b) =>
+      `${a.horarios.data}${a.horarios.horario}`.localeCompare(`${b.horarios.data}${b.horarios.horario}`),
+    );
 
   return (
     <>

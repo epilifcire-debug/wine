@@ -13,6 +13,7 @@ import {
   fetchMeuPlano,
   fetchMinhasReservas,
   fetchNotificacoes,
+  inicioAula,
   qk,
   statusContrato,
 } from "@/lib/queries";
@@ -49,11 +50,11 @@ const atalhos = [
 ] as const;
 
 function Dashboard() {
-  const { perfil, aluno, isAdmin } = useAuth();
+  const { perfil, aluno, isAdmin, isProfessor } = useAuth();
   const navigate = useNavigate();
   const avisado = useRef(false);
 
-  const semPlano = !isAdmin && Boolean(aluno?.id) && !aluno?.plano_id;
+  const semPlano = !isAdmin && !isProfessor && Boolean(aluno?.id) && !aluno?.plano_id;
 
   const { data: reservas = [] } = useQuery({
     queryKey: [...qk.reservas, aluno?.id],
@@ -95,7 +96,14 @@ function Dashboard() {
   });
 
   const proxima = (reservas as any[])
-    .filter((r) => r.status === "confirmada" && r.horarios && r.horarios.data >= todayISO())
+    // aula que já começou hoje não é mais "próxima"
+    .filter(
+      (r) =>
+        r.status === "confirmada" &&
+        r.horarios &&
+        !r.horarios.cancelada &&
+        inicioAula(r.horarios.data, r.horarios.horario).getTime() > Date.now(),
+    )
     .sort((a, b) =>
       `${a.horarios.data}${a.horarios.horario}`.localeCompare(
         `${b.horarios.data}${b.horarios.horario}`,
