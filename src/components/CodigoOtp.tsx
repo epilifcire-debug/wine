@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 // Onde cada caixa termina para formar o visto (px, a partir do centro dela). Modelo: efcsys-skills/recuperar-senha.
-const VISTO = [[-34, 2], [-22, 13], [-10, 24], [6, 9], [22, -6], [38, -22]];
+const VISTO = [
+  [-34, 2],
+  [-22, 13],
+  [-10, 24],
+  [6, 9],
+  [22, -6],
+  [38, -22],
+];
 
 export type EstadoOtp = "digitando" | "conferindo" | "erro" | "ok";
 
@@ -59,7 +66,9 @@ export function CodigoOtp({
           key={i}
           aria-hidden="true"
           className={`otp-caixa${estado === "digitando" && i === Math.min(valor.length, 5) ? " ativa" : ""}`}
-          style={{ "--i": i, "--dx": `${x - (i - 2.5) * largura}px`, "--dy": `${y}px` } as CSSProperties}
+          style={
+            { "--i": i, "--dx": `${x - (i - 2.5) * largura}px`, "--dy": `${y}px` } as CSSProperties
+          }
         >
           {valor[i] ? (
             <span key={valor[i] + i} className="otp-digito">

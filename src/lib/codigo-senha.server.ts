@@ -5,7 +5,8 @@ import crypto from "node:crypto";
 export const VALIDADE_CODIGO_MS = 10 * 60e3;
 export const MAX_TENTATIVAS = 5;
 export const VALIDADE_PROVISORIA_MS = 48 * 3600e3;
-export const AVISO_CODIGO = "Se a conta tiver WhatsApp ou e-mail cadastrado, o código chega em instantes.";
+export const AVISO_CODIGO =
+  "Se a conta tiver WhatsApp ou e-mail cadastrado, o código chega em instantes.";
 
 function segredo() {
   // SEGREDO_CODIGO no .env; sem ele, usa a chave de serviço (também só do servidor) para não quebrar.
@@ -28,7 +29,7 @@ const g = globalThis as unknown as {
   __wbcFilaCodigos?: Map<string, PendenteWhatsapp>;
   __wbcBotVistoEm?: number;
 };
-const limites = (g.__wbcLimites ??= new Map());
+const limites = (g.__wbcLimites ??= new Map<string, number[]>());
 
 /** Conta um pedido e diz se passou do limite na janela. */
 export function passouDoLimite(chave: string, max: number, janelaMs = 3600e3) {
@@ -47,7 +48,7 @@ export function passouDoLimite(chave: string, max: number, janelaMs = 3600e3) {
 // O bot do Wine busca as mensagens no app (não recebe chamadas), então o código espera aqui até ele buscar.
 // shortcut: fila em memória some se o app reiniciar (a pessoa pede outro código); vale para uma instância só.
 export type PendenteWhatsapp = { telefone: string; texto: string; codigo: string; expira: number };
-const fila = (g.__wbcFilaCodigos ??= new Map());
+const fila = (g.__wbcFilaCodigos ??= new Map<string, PendenteWhatsapp>());
 
 function limparFila() {
   const agora = Date.now();
@@ -67,7 +68,12 @@ export function textoWhatsapp(codigo: string) {
 export function enfileirarWhatsapp(telefone: string, codigo: string) {
   limparFila();
   for (const [id, p] of fila) if (p.telefone === telefone) fila.delete(id); // só o último código vale
-  fila.set(crypto.randomUUID(), { telefone, codigo, texto: textoWhatsapp(codigo), expira: Date.now() + VALIDADE_CODIGO_MS });
+  fila.set(crypto.randomUUID(), {
+    telefone,
+    codigo,
+    texto: textoWhatsapp(codigo),
+    expira: Date.now() + VALIDADE_CODIGO_MS,
+  });
 }
 
 /** O bot buscou a fila há pouco? Sem isso o código ficaria parado (bot antigo ou fora do ar). */
@@ -76,7 +82,12 @@ export const botBuscandoCodigos = () => Date.now() - (g.__wbcBotVistoEm ?? 0) < 
 export function pendentesWhatsapp() {
   g.__wbcBotVistoEm = Date.now();
   limparFila();
-  return [...fila].map(([id, p]) => ({ id, telefone: p.telefone, codigo: p.codigo, texto: p.texto }));
+  return [...fila].map(([id, p]) => ({
+    id,
+    telefone: p.telefone,
+    codigo: p.codigo,
+    texto: p.texto,
+  }));
 }
 
 export const marcarWhatsappEnviado = (id: string) => fila.delete(id);
@@ -99,7 +110,10 @@ export async function enviarEmailCodigo(para: string, codigo: string) {
 <p style="margin:16px 0 0;font-size:12px;color:#A3A3A3">Se não foi você que pediu, ignore este e-mail.</p></div>`;
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { authorization: `Bearer ${process.env.EMAIL_API_KEY}`, "content-type": "application/json" },
+    headers: {
+      authorization: `Bearer ${process.env.EMAIL_API_KEY}`,
+      "content-type": "application/json",
+    },
     body: JSON.stringify({
       from: process.env.EMAIL_REMETENTE,
       to: [para],
@@ -127,7 +141,10 @@ export async function contaPorLogin(supabaseAdmin: Admin, login: string) {
     const { data } = await supabaseAdmin
       .from("profiles")
       .select("id")
-      .ilike("username", l.replace(/[\\%_]/g, (c) => `\\${c}`))
+      .ilike(
+        "username",
+        l.replace(/[\\%_]/g, (c) => `\\${c}`),
+      )
       .maybeSingle();
     id = data?.id ?? null;
   }
@@ -148,7 +165,11 @@ async function telefoneDaConta(supabaseAdmin: Admin, id: string) {
 }
 
 async function botConectado(supabaseAdmin: Admin) {
-  const { data } = await supabaseAdmin.from("whatsapp_bot_status" as never).select("estado").eq("id", 1).maybeSingle();
+  const { data } = await supabaseAdmin
+    .from("whatsapp_bot_status" as never)
+    .select("estado")
+    .eq("id", 1)
+    .maybeSingle();
   return (data as { estado?: string } | null)?.estado === "conectado";
 }
 
@@ -158,26 +179,38 @@ export type Canal = "whatsapp" | "email";
  * Gera o código (só o último vale), grava o HMAC e manda: WhatsApp se a conta tem número e o bot está
  * conectado; senão o e-mail cadastrado. Lança erro com o motivo em palavras simples se não houver canal.
  */
-export async function enviarCodigoSenha(supabaseAdmin: Admin, id: string, email?: string | null): Promise<Canal> {
-  const [telefone, conectado] = await Promise.all([telefoneDaConta(supabaseAdmin, id), botConectado(supabaseAdmin)]);
+export async function enviarCodigoSenha(
+  supabaseAdmin: Admin,
+  id: string,
+  email?: string | null,
+): Promise<Canal> {
+  const [telefone, conectado] = await Promise.all([
+    telefoneDaConta(supabaseAdmin, id),
+    botConectado(supabaseAdmin),
+  ]);
   // contas sem e-mail usam o domínio interno DOMINIO_SEM_EMAIL (auth-usuario.functions), que nunca recebe nada
   const emailReal = email && !email.toLowerCase().endsWith("@sem-email.wbc.invalid") ? email : null;
   const zapOk = conectado && botBuscandoCodigos();
-  const canal: Canal | null = telefone && zapOk ? "whatsapp" : emailReal && emailConfigurado() ? "email" : null;
+  const canal: Canal | null =
+    telefone && zapOk ? "whatsapp" : emailReal && emailConfigurado() ? "email" : null;
   if (!canal) {
     throw new Error(
       telefone && !conectado
         ? "o WhatsApp do bot está desconectado"
         : telefone && !zapOk
           ? "o bot ainda não busca os códigos no app"
-        : emailReal
-          ? "o envio por e-mail não está configurado"
-          : "a conta não tem WhatsApp nem e-mail",
+          : emailReal
+            ? "o envio por e-mail não está configurado"
+            : "a conta não tem WhatsApp nem e-mail",
     );
   }
 
   const codigo = gerarCodigo();
-  await supabaseAdmin.from("codigos_senha" as never).update({ usado: true } as never).eq("profile_id", id).eq("usado", false);
+  await supabaseAdmin
+    .from("codigos_senha" as never)
+    .update({ usado: true } as never)
+    .eq("profile_id", id)
+    .eq("usado", false);
   const { error } = await supabaseAdmin.from("codigos_senha" as never).insert({
     profile_id: id,
     codigo_hash: hashCodigo(id, codigo),
@@ -216,7 +249,11 @@ export async function conferirCodigo(supabaseAdmin: Admin, login: string, codigo
       .from("codigos_senha" as never)
       .update({ tentativas, usado: tentativas >= MAX_TENTATIVAS } as never)
       .eq("id", c.id);
-    throw new Error(tentativas >= MAX_TENTATIVAS ? "Código errado 5 vezes. Peça um novo." : "Código errado. Confira e tente de novo.");
+    throw new Error(
+      tentativas >= MAX_TENTATIVAS
+        ? "Código errado 5 vezes. Peça um novo."
+        : "Código errado. Confira e tente de novo.",
+    );
   }
   return { conta, linha: c };
 }

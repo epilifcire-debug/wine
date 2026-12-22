@@ -6,10 +6,17 @@ process.env.SEGREDO_CODIGO = "segredo-de-teste";
 const srv = await import("../src/lib/codigo-senha.server.ts");
 
 // Supabase de mentira: só o que o módulo usa.
-function fakeSupabase(opts: { telefone?: string | null; botConectado?: boolean; email?: string } = {}) {
+function fakeSupabase(
+  opts: { telefone?: string | null; botConectado?: boolean; email?: string } = {},
+) {
   const codigos: Array<Record<string, unknown>> = [];
   let seq = 0;
-  const user = { id: "u1", email: opts.email ?? "aluno@sem-email.wbc.invalid", app_metadata: {}, banned_until: null };
+  const user = {
+    id: "u1",
+    email: opts.email ?? "aluno@sem-email.wbc.invalid",
+    app_metadata: {},
+    banned_until: null,
+  };
   const builder = (tabela: string) => {
     const filtros: Array<[string, unknown]> = [];
     let patch: Record<string, unknown> | null = null;
@@ -34,7 +41,8 @@ function fakeSupabase(opts: { telefone?: string | null; botConectado?: boolean; 
       maybeSingle: async () => {
         if (tabela === "profiles") return { data: { id: "u1", telefone: opts.telefone ?? null } };
         if (tabela === "alunos") return { data: null };
-        if (tabela === "whatsapp_bot_status") return { data: { estado: opts.botConectado ? "conectado" : "desconectado" } };
+        if (tabela === "whatsapp_bot_status")
+          return { data: { estado: opts.botConectado ? "conectado" : "desconectado" } };
         const l = linhas().sort((a, b) => (b.id as number) - (a.id as number));
         return { data: l[0] ?? null };
       },
@@ -49,7 +57,12 @@ function fakeSupabase(opts: { telefone?: string | null; botConectado?: boolean; 
     codigos,
     db: {
       from: builder,
-      auth: { admin: { getUserById: async () => ({ data: { user } }), listUsers: async () => ({ data: { users: [user] } }) } },
+      auth: {
+        admin: {
+          getUserById: async () => ({ data: { user } }),
+          listUsers: async () => ({ data: { users: [user] } }),
+        },
+      },
     } as never,
   };
 }

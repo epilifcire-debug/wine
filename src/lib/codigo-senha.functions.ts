@@ -22,7 +22,8 @@ async function entrarEDerrubarOutras(email: string, senha: string): Promise<Sess
   const chave = process.env.SUPABASE_PUBLISHABLE_KEY!;
   const fetchChave: typeof fetch = (input, init) => {
     const headers = new Headers(init?.headers);
-    if (chave.startsWith("sb_") && headers.get("Authorization") === `Bearer ${chave}`) headers.delete("Authorization");
+    if (chave.startsWith("sb_") && headers.get("Authorization") === `Bearer ${chave}`)
+      headers.delete("Authorization");
     headers.set("apikey", chave);
     return fetch(input, { ...init, headers });
   };
@@ -32,7 +33,9 @@ async function entrarEDerrubarOutras(email: string, senha: string): Promise<Sess
   });
   const { data, error } = await cliente.auth.signInWithPassword({ email, password: senha });
   if (error || !data.session) throw new Error("Senha salva. Entre com seu usuário e a senha nova.");
-  await supabaseAdmin.auth.admin.signOut(data.session.access_token, "others").catch(() => undefined);
+  await supabaseAdmin.auth.admin
+    .signOut(data.session.access_token, "others")
+    .catch(() => undefined);
   return { access_token: data.session.access_token, refresh_token: data.session.refresh_token };
 }
 
@@ -77,7 +80,10 @@ export const confirmarCodigoSenha = createServerFn({ method: "POST" })
     const srv = await import("@/lib/codigo-senha.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { conta, linha } = await srv.conferirCodigo(supabaseAdmin, data.login, data.codigo);
-    await supabaseAdmin.from("codigos_senha" as never).update({ usado: true } as never).eq("id", linha.id);
+    await supabaseAdmin
+      .from("codigos_senha" as never)
+      .update({ usado: true } as never)
+      .eq("id", linha.id);
     const { error } = await supabaseAdmin.auth.admin.updateUserById(conta.id, {
       password: data.senha,
       app_metadata: { ...conta.user.app_metadata, trocar_senha: false, provisoria_expira_em: null },
@@ -96,7 +102,9 @@ export const trocarSenhaProvisoria = createServerFn({ method: "POST" })
     if (!conta?.user?.email) throw new Error("Conta não encontrada.");
     const meta = conta.user.app_metadata ?? {};
     if (meta.provisoria_expira_em && new Date(meta.provisoria_expira_em) < new Date()) {
-      throw new Error("A senha provisória venceu. Use Criar ou recuperar senha ou peça uma nova à administração.");
+      throw new Error(
+        "A senha provisória venceu. Use Criar ou recuperar senha ou peça uma nova à administração.",
+      );
     }
     const { error } = await supabaseAdmin.auth.admin.updateUserById(context.userId, {
       password: data.senha,
