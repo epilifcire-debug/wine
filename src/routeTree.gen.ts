@@ -42,6 +42,7 @@ import { Route as AuthenticatedModalidadesIndexRouteImport } from './routes/_aut
 import { Route as AuthenticatedModalidadesIdRouteImport } from './routes/_authenticated/modalidades/$id'
 import { Route as AuthenticatedProfessorAulasRouteImport } from './routes/_authenticated/professor/aulas'
 import { Route as ApiPublicWhatsappAvisosRouteImport } from './routes/api/public/whatsapp/avisos'
+import { Route as ApiPublicWhatsappCodigosSenhaRouteImport } from './routes/api/public/whatsapp/codigos-senha'
 import { Route as ApiPublicWhatsappHealthRouteImport } from './routes/api/public/whatsapp/health'
 import { Route as ApiPublicWhatsappNotificacoesRouteImport } from './routes/api/public/whatsapp/notificacoes'
 import { Route as ApiPublicWhatsappOportunidadesRouteImport } from './routes/api/public/whatsapp/oportunidades'
@@ -230,6 +231,12 @@ const ApiPublicWhatsappAvisosRoute = ApiPublicWhatsappAvisosRouteImport.update({
   path: '/api/public/whatsapp/avisos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWhatsappCodigosSenhaRoute =
+  ApiPublicWhatsappCodigosSenhaRouteImport.update({
+    id: '/api/public/whatsapp/codigos-senha',
+    path: '/api/public/whatsapp/codigos-senha',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWhatsappHealthRoute = ApiPublicWhatsappHealthRouteImport.update({
   id: '/api/public/whatsapp/health',
   path: '/api/public/whatsapp/health',
@@ -298,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/modalidades/': typeof AuthenticatedModalidadesIndexRoute
   '/api/public/whatsapp/avisos': typeof ApiPublicWhatsappAvisosRoute
+  '/api/public/whatsapp/codigos-senha': typeof ApiPublicWhatsappCodigosSenhaRoute
   '/api/public/whatsapp/health': typeof ApiPublicWhatsappHealthRoute
   '/api/public/whatsapp/notificacoes': typeof ApiPublicWhatsappNotificacoesRouteWithChildren
   '/api/public/whatsapp/oportunidades': typeof ApiPublicWhatsappOportunidadesRoute
@@ -338,6 +346,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/modalidades': typeof AuthenticatedModalidadesIndexRoute
   '/api/public/whatsapp/avisos': typeof ApiPublicWhatsappAvisosRoute
+  '/api/public/whatsapp/codigos-senha': typeof ApiPublicWhatsappCodigosSenhaRoute
   '/api/public/whatsapp/health': typeof ApiPublicWhatsappHealthRoute
   '/api/public/whatsapp/notificacoes': typeof ApiPublicWhatsappNotificacoesRouteWithChildren
   '/api/public/whatsapp/oportunidades': typeof ApiPublicWhatsappOportunidadesRoute
@@ -380,6 +389,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/modalidades/': typeof AuthenticatedModalidadesIndexRoute
   '/api/public/whatsapp/avisos': typeof ApiPublicWhatsappAvisosRoute
+  '/api/public/whatsapp/codigos-senha': typeof ApiPublicWhatsappCodigosSenhaRoute
   '/api/public/whatsapp/health': typeof ApiPublicWhatsappHealthRoute
   '/api/public/whatsapp/notificacoes': typeof ApiPublicWhatsappNotificacoesRouteWithChildren
   '/api/public/whatsapp/oportunidades': typeof ApiPublicWhatsappOportunidadesRoute
@@ -422,6 +432,7 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/modalidades/'
     | '/api/public/whatsapp/avisos'
+    | '/api/public/whatsapp/codigos-senha'
     | '/api/public/whatsapp/health'
     | '/api/public/whatsapp/notificacoes'
     | '/api/public/whatsapp/oportunidades'
@@ -462,6 +473,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/modalidades'
     | '/api/public/whatsapp/avisos'
+    | '/api/public/whatsapp/codigos-senha'
     | '/api/public/whatsapp/health'
     | '/api/public/whatsapp/notificacoes'
     | '/api/public/whatsapp/oportunidades'
@@ -503,6 +515,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/'
     | '/_authenticated/modalidades/'
     | '/api/public/whatsapp/avisos'
+    | '/api/public/whatsapp/codigos-senha'
     | '/api/public/whatsapp/health'
     | '/api/public/whatsapp/notificacoes'
     | '/api/public/whatsapp/oportunidades'
@@ -519,6 +532,7 @@ export interface RootRouteChildren {
   PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiPublicWhatsappAvisosRoute: typeof ApiPublicWhatsappAvisosRoute
+  ApiPublicWhatsappCodigosSenhaRoute: typeof ApiPublicWhatsappCodigosSenhaRoute
   ApiPublicWhatsappHealthRoute: typeof ApiPublicWhatsappHealthRoute
   ApiPublicWhatsappNotificacoesRoute: typeof ApiPublicWhatsappNotificacoesRouteWithChildren
   ApiPublicWhatsappOportunidadesRoute: typeof ApiPublicWhatsappOportunidadesRoute
@@ -759,6 +773,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWhatsappAvisosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/whatsapp/codigos-senha': {
+      id: '/api/public/whatsapp/codigos-senha'
+      path: '/api/public/whatsapp/codigos-senha'
+      fullPath: '/api/public/whatsapp/codigos-senha'
+      preLoaderRoute: typeof ApiPublicWhatsappCodigosSenhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/whatsapp/health': {
       id: '/api/public/whatsapp/health'
       path: '/api/public/whatsapp/health'
@@ -888,6 +909,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiPublicWhatsappAvisosRoute: ApiPublicWhatsappAvisosRoute,
+  ApiPublicWhatsappCodigosSenhaRoute: ApiPublicWhatsappCodigosSenhaRoute,
   ApiPublicWhatsappHealthRoute: ApiPublicWhatsappHealthRoute,
   ApiPublicWhatsappNotificacoesRoute:
     ApiPublicWhatsappNotificacoesRouteWithChildren,

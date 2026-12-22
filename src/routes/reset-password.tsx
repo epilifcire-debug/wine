@@ -1,64 +1,99 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
+import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { trocarSenhaProvisoria } from "@/lib/codigo-senha.functions";
+import logo from "@/assets/wine-barbell-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+// Primeiro acesso com senha provisória (dada pela administração): a pessoa escolhe a própria senha.
 export const Route = createFileRoute("/reset-password")({
-  component: ResetPassword,
+  ssr: false,
+  component: CriarSenha,
+  beforeLoad: async () => {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) throw redirect({ to: "/auth" });
+  },
   head: () => ({
     meta: [
-      { name: "robots", content: "noindex, follow" },
-      { title: "Nova senha — Wine Barbell Club" },
-      { name: "description", content: "Defina uma nova senha para sua conta do Wine Barbell Club." },
-      { property: "og:title", content: "Nova senha — Wine Barbell Club" },
-      { property: "og:description", content: "Defina uma nova senha para sua conta." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex, nofollow" },
+      { title: "Crie sua senha — Wine Barbell Club" },
     ],
   }),
 });
 
-function ResetPassword() {
-  const [senha, setSenha] = useState("");
+function CriarSenha() {
+  const trocar = useServerFn(trocarSenhaProvisoria);
+  const [nova, setNova] = useState("");
+  const [repetir, setRepetir] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (nova !== repetir) return toast.error("As duas senhas não são iguais.");
     setBusy(true);
-    const { error } = await supabase.auth.updateUser({ password: senha });
-    setBusy(false);
-    if (error) {
-      toast.error(error.message);
-      return;
+    try {
+      const sessao = await trocar({ data: { senha: nova } });
+      const { error } = await supabase.auth.setSession(sessao);
+      if (error) throw error;
+      toast.success("Senha criada. Bora treinar!");
+      navigate({ to: "/app", replace: true });
+    } catch (err) {
+      let msg = err instanceof Error ? err.message : "Não foi possível salvar a senha.";
+      try {
+        const zod = JSON.parse(msg);
+        if (Array.isArray(zod) && zod[0]?.message) msg = zod[0].message;
+      } catch {
+        /* mensagem comum */
+      }
+      toast.error(msg);
+      setBusy(false);
     }
-    toast.success("Senha alterada com sucesso.");
-    navigate({ to: "/app", replace: true });
   }
 
   return (
-    <main
-      className="flex min-h-screen items-center justify-center px-6"
-      style={{ backgroundColor: "#000000" }}
-    >
+    <main className="flex min-h-screen items-center justify-center px-6" style={{ backgroundColor: "#000000" }}>
       <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4">
-        <h1 className="text-center font-display text-3xl text-gold-gradient">Nova senha</h1>
+        <img src={logo.url} alt="Wine Barbell Club" className="mx-auto h-24 w-auto" width={512} height={768} />
+        <h1 className="text-center font-display text-4xl text-gold-gradient">Crie sua senha</h1>
+        <p className="text-center text-sm text-muted-foreground">
+          Você entrou com uma senha provisória. Escolha a sua para continuar.
+        </p>
         <div className="space-y-1.5">
-          <Label htmlFor="senha">Digite a nova senha</Label>
+          <Label htmlFor="senha">Nova senha</Label>
           <Input
             id="senha"
             type="password"
+            autoComplete="new-password"
             minLength={6}
             required
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
+            autoFocus
+            value={nova}
+            onChange={(e) => setNova(e.target.value)}
+            placeholder="Mínimo 6 caracteres"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="repetir">Confirmar a senha</Label>
+          <Input
+            id="repetir"
+            type="password"
+            autoComplete="new-password"
+            minLength={6}
+            required
+            value={repetir}
+            onChange={(e) => setRepetir(e.target.value)}
+            placeholder="Digite de novo"
           />
         </div>
         <Button type="submit" className="w-full" size="lg" disabled={busy}>
-          Salvar nova senha
+          {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+          Salvar e entrar
         </Button>
       </form>
     </main>

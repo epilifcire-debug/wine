@@ -359,22 +359,17 @@ export const relatorioAlunos = createServerFn({ method: "GET" })
     };
   });
 
-/** Gera uma senha provisória legível (sem caracteres ambíguos). */
-function senhaProvisoria(tamanho = 10) {
-  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
-  const bytes = crypto.getRandomValues(new Uint32Array(tamanho));
-  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
-}
-
 /**
- * Admin define uma senha provisória para a conta (útil para quem não tem e-mail).
- * A senha é devolvida uma única vez para ser repassada à pessoa.
+ * Admin redefine a senha de uma conta (padrão EFCsys, skill recuperar-senha).
+ * Gera uma senha provisória de 6 números, que vale 48 h e obriga a trocar no primeiro acesso.
+ * Se a conta tem WhatsApp (bot conectado) ou e-mail, o código vai sozinho e a provisória fica secreta;
+ * senão, a provisória volta uma única vez para ser repassada à pessoa, com o motivo.
  * Qualquer admin pode redefinir, exceto a senha do Administrador Master.
  */
 export const redefinirSenhaUsuario = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data) => z.object({ userId: z.string().uuid() }).parse(data))
-  .handler(async ({ context, data }): Promise<{ senha: string }> => {
+  .handler(async ({ context, data }): Promise<{ senha?: string; motivo?: string; codigoEnviado?: "whatsapp" | "email" }> => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -385,8 +380,20 @@ export const redefinirSenhaUsuario = createServerFn({ method: "POST" })
       throw new Error("A senha do Administrador Master só pode ser trocada por ele, no Perfil.");
     }
 
-    const senha = senhaProvisoria();
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, { password: senha });
+    const srv = await import("@/lib/codigo-senha.server");
+    const senha = srv.gerarProvisoria();
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(data.userId, {
+      password: senha,
+      app_metadata: {
+        ...alvo.user.app_metadata,
+        trocar_senha: true,
+        provisoria_expira_em: new Date(Date.now() + srv.VALIDADE_PROVISORIA_MS).toISOString(),
+      },
+    });
     if (error) throw new Error("Não foi possível redefinir a senha.");
-    return { senha };
+    try {
+      return { codigoEnviado: await srv.enviarCodigoSenha(supabaseAdmin, data.userId, alvo.user.email) };
+    } catch (e) {
+      return { senha, motivo: e instanceof Error ? e.message : "o código não pôde ser enviado" };
+    }
   });

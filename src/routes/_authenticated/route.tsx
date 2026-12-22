@@ -13,6 +13,15 @@ export const Route = createFileRoute("/_authenticated")({
     }
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) throw redirect({ to: "/auth" });
+    // Senha provisória da administração: troca obrigatória no primeiro acesso; vencida (48 h), sai.
+    const meta = data.user.app_metadata ?? {};
+    if (meta.trocar_senha) {
+      if (meta.provisoria_expira_em && new Date(meta.provisoria_expira_em) < new Date()) {
+        await supabase.auth.signOut();
+        throw redirect({ to: "/auth" });
+      }
+      throw redirect({ to: "/reset-password" });
+    }
     return { user: data.user };
   },
   component: () => (

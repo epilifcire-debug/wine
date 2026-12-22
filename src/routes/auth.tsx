@@ -12,6 +12,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { erroTelefone, maskTelefone, telefoneValido } from "@/lib/format";
 import { cadastrarConta, entrarComUsuario } from "@/lib/auth-usuario.functions";
 import { ondaTela, ondaTroca } from "@/lib/login-onda";
+import { confirmarCodigoSenha, pedirCodigoSenha, verificarCodigoSenha } from "@/lib/codigo-senha.functions";
+import { CodigoOtp, type EstadoOtp } from "@/components/CodigoOtp";
 
 export const Route = createFileRoute("/auth")({
   component: AuthPage,
@@ -36,7 +38,7 @@ type Mode = "login" | "signup" | "reset";
 const PAINEL: Record<Mode, [string, string, string]> = {
   login: ["Bem-vindo de volta", "Bora treinar", "Entre para ver suas aulas, reservar horários e acompanhar seu plano."],
   signup: ["Primeira vez aqui?", "Entre pro crew", "Crie sua conta, escolha um plano e reserve sua primeira aula na Atalaia."],
-  reset: ["Esqueceu a senha?", "Sem estresse", "Mandamos um link para o seu e-mail criar uma senha nova."],
+  reset: ["Criar ou recuperar senha", "Sem estresse", "Mandamos um código de 6 números pelo WhatsApp ou pelo e-mail da sua conta."],
 };
 
 function AuthPage() {
@@ -51,7 +53,6 @@ function AuthPage() {
   const loginUsuario = useServerFn(entrarComUsuario);
   const cadastrar = useServerFn(cadastrarConta);
   const [busy, setBusy] = useState(false);
-  const [enviado, setEnviado] = useState(false);
   const card = useRef<HTMLDivElement>(null);
   const entrando = useRef(false);
 
@@ -64,10 +65,7 @@ function AuthPage() {
   function trocar(proximo: Mode) {
     if (!card.current) return setMode(proximo);
     ondaTroca(card.current, {
-      onMeio: () => {
-        setEnviado(false);
-        setMode(proximo);
-      },
+      onMeio: () => setMode(proximo),
     }).then((rodou) => rodou && card.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true }));
   }
 
@@ -79,7 +77,7 @@ function AuthPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    entrando.current = mode !== "reset"; // segura o redirecionamento automático até a onda cobrir a tela
+    entrando.current = true; // segura o redirecionamento automático até a onda cobrir a tela
     try {
       if (mode === "login") {
         const login = email.trim();
@@ -92,7 +90,7 @@ function AuthPage() {
           if (error) throw error;
         }
         await irParaPainel();
-      } else if (mode === "signup") {
+      } else {
         if (!telefoneValido(telefone)) {
           throw new Error(erroTelefone(telefone) ?? "Informe seu WhatsApp com DDD.");
         }
@@ -103,23 +101,10 @@ function AuthPage() {
         if (error) throw error;
         toast.success("Conta criada! Bem-vindo ao Wine Barbell Club.");
         await irParaPainel();
-      } else {
-        const { error } = await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/reset-password`,
-        });
-        if (error) throw error;
-        setEnviado(true);
-        toast.success("Enviamos um link de recuperação para seu e-mail.");
       }
     } catch (err) {
       entrando.current = false;
-      let msg = err instanceof Error ? err.message : "Erro inesperado";
-      try {
-        const zod = JSON.parse(msg);
-        if (Array.isArray(zod) && zod[0]?.message) msg = zod[0].message;
-      } catch {
-        /* mensagem comum */
-      }
+      const msg = mensagemErro(err);
       toast.error(
         msg.includes("Invalid login")
           ? "Usuário, e-mail ou senha incorretos."
@@ -172,23 +157,25 @@ function AuthPage() {
           {mode === "signup"
             ? "Leva um minuto. Sem confirmação por e-mail."
             : mode === "reset"
-              ? "Informe o e-mail da sua conta."
+              ? "O código vale 10 minutos."
               : "Use seu usuário ou e-mail."}
         </p>
 
-        {enviado ? (
-          <div className="mt-8 rounded-xl border border-border bg-surface p-5 text-center">
-            <p className="text-sm text-foreground">
-              Verifique sua caixa de entrada em <strong>{email}</strong>.
-            </p>
-            <Button
-              variant="ghost"
-              className="mt-4 w-full"
-              onClick={() => trocar("login")}
-            >
-              Voltar para o login
-            </Button>
-          </div>
+        {mode === "reset" ? (
+          <RecuperarSenha
+            loginInicial={email}
+            onVoltar={() => trocar("login")}
+            onEntrou={async (sessao) => {
+              entrando.current = true;
+              const { error } = await supabase.auth.setSession(sessao);
+              if (error) {
+                entrando.current = false;
+                throw error;
+              }
+              toast.success("Senha salva. Bem-vindo de volta!");
+              await irParaPainel();
+            }}
+          />
         ) : (
           <>
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -243,7 +230,7 @@ function AuthPage() {
               )}
               <div className="space-y-1.5">
                 <Label htmlFor="email">
-                  {mode === "login" ? "Usuário ou e-mail" : mode === "signup" ? "E-mail (opcional)" : "E-mail"}
+                  {mode === "login" ? "Usuário ou e-mail" : "E-mail (opcional)"}
                 </Label>
                 <Input
                   id="email"
@@ -252,36 +239,31 @@ function AuthPage() {
                   autoCapitalize="none"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  required={mode !== "signup"}
+                  required={mode === "login"}
                   maxLength={255}
                   placeholder={mode === "login" ? "usuário ou voce@email.com" : "voce@email.com"}
                 />
-                {mode === "signup" && (
-                  <p className="text-[11px] text-muted-foreground">Sem e-mail, a recuperação de senha é feita pela administração.</p>
-                )}
               </div>
-              {mode !== "reset" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="senha">Senha</Label>
-                  <Input
-                    id="senha"
-                    type="password"
-                    autoComplete={mode === "login" ? "current-password" : "new-password"}
-                    value={senha}
-                    onChange={(e) => setSenha(e.target.value)}
-                    required
-                    minLength={6}
-                    placeholder="••••••••"
-                  />
-                </div>
-              )}
+              <div className="space-y-1.5">
+                <Label htmlFor="senha">Senha</Label>
+                <Input
+                  id="senha"
+                  type="password"
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  value={senha}
+                  onChange={(e) => setSenha(e.target.value)}
+                  required
+                  minLength={6}
+                  placeholder="••••••••"
+                />
+              </div>
               <Button type="submit" className="w-full" size="lg" disabled={busy}>
                 {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
-                {mode === "login" ? "Entrar" : mode === "signup" ? "Criar conta" : "Enviar link"}
+                {mode === "login" ? "Entrar" : "Criar conta"}
               </Button>
             </form>
 
-            {mode !== "reset" && googleAtivo && (
+            {googleAtivo && (
               <>
                 <div className="my-5 flex items-center gap-3">
                   <span className="h-px flex-1 bg-border" />
@@ -302,7 +284,7 @@ function AuthPage() {
                     className="text-muted-foreground underline-offset-4 hover:underline"
                     onClick={() => trocar("reset")}
                   >
-                    Esqueci minha senha
+                    Criar ou recuperar senha
                   </button>
                   <p className="text-muted-foreground">
                     Não tem conta?{" "}
@@ -337,6 +319,183 @@ function AuthPage() {
         Política de privacidade
       </a>
     </main>
+  );
+}
+
+/** Mensagem legível de um erro de servidor (o zod chega como JSON). */
+function mensagemErro(err: unknown) {
+  let msg = err instanceof Error ? err.message : "Erro inesperado";
+  try {
+    const zod = JSON.parse(msg);
+    if (Array.isArray(zod) && zod[0]?.message) msg = zod[0].message;
+  } catch {
+    /* mensagem comum */
+  }
+  return msg;
+}
+
+type Sessao = { access_token: string; refresh_token: string };
+
+/** Criar ou recuperar senha com código de 6 números (WhatsApp ou e-mail). */
+function RecuperarSenha({
+  loginInicial,
+  onVoltar,
+  onEntrou,
+}: {
+  loginInicial: string;
+  onVoltar: () => void;
+  onEntrou: (s: Sessao) => Promise<void>;
+}) {
+  const pedir = useServerFn(pedirCodigoSenha);
+  const verificar = useServerFn(verificarCodigoSenha);
+  const confirmar = useServerFn(confirmarCodigoSenha);
+  const [etapa, setEtapa] = useState<"pedir" | "codigo" | "senha">("pedir");
+  const [login, setLogin] = useState(loginInicial.trim());
+  const [aviso, setAviso] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const [estado, setEstado] = useState<EstadoOtp>("digitando");
+  const [nova, setNova] = useState("");
+  const [repetir, setRepetir] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function enviarCodigo(e?: React.FormEvent) {
+    e?.preventDefault();
+    setBusy(true);
+    try {
+      const r = await pedir({ data: { login } });
+      setAviso(r.aviso);
+      setCodigo("");
+      setEstado("digitando");
+      setEtapa("codigo");
+    } catch (err) {
+      toast.error(mensagemErro(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function digitar(v: string) {
+    setCodigo(v);
+    if (estado === "erro") setEstado("digitando");
+    if (v.length < 6) return;
+    setEstado("conferindo");
+    try {
+      await verificar({ data: { login, codigo: v } });
+      setEstado("ok");
+    } catch (err) {
+      setEstado("erro");
+      toast.error(mensagemErro(err));
+      setTimeout(() => setCodigo(""), 400);
+    }
+  }
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    if (nova !== repetir) return toast.error("As duas senhas não são iguais.");
+    setBusy(true);
+    try {
+      const sessao = await confirmar({ data: { login, codigo, senha: nova } });
+      await onEntrou(sessao);
+    } catch (err) {
+      toast.error(mensagemErro(err));
+      setBusy(false);
+    }
+  }
+
+  const voltar = (
+    <div className="mt-6 space-y-2 text-center text-sm">
+      {etapa === "codigo" && (
+        <button
+          type="button"
+          className="block w-full font-semibold text-primary disabled:opacity-50"
+          disabled={busy}
+          onClick={() => enviarCodigo()}
+        >
+          Reenviar código
+        </button>
+      )}
+      <button type="button" className="text-muted-foreground underline-offset-4 hover:underline" onClick={onVoltar}>
+        Voltar para entrar
+      </button>
+    </div>
+  );
+
+  if (etapa === "pedir") {
+    return (
+      <>
+        <form onSubmit={enviarCodigo} className="mt-6 space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="login-codigo">Usuário ou e-mail</Label>
+            <Input
+              id="login-codigo"
+              autoComplete="username"
+              autoCapitalize="none"
+              value={login}
+              onChange={(e) => setLogin(e.target.value)}
+              required
+              maxLength={255}
+              placeholder="usuário ou voce@email.com"
+            />
+          </div>
+          <Button type="submit" className="w-full" size="lg" disabled={busy}>
+            {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+            Enviar código
+          </Button>
+        </form>
+        {voltar}
+      </>
+    );
+  }
+
+  if (etapa === "codigo") {
+    return (
+      <>
+        <p className="mt-6 text-sm text-muted-foreground">{aviso}</p>
+        <div className="mt-6">
+          <CodigoOtp valor={codigo} onChange={digitar} estado={estado} onFimOk={() => setEtapa("senha")} />
+        </div>
+        {voltar}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <form onSubmit={salvar} className="otp-libera mt-6 space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="nova-senha">Nova senha</Label>
+          <Input
+            id="nova-senha"
+            type="password"
+            autoComplete="new-password"
+            value={nova}
+            onChange={(e) => setNova(e.target.value)}
+            required
+            minLength={6}
+            autoFocus
+            placeholder="Mínimo 6 caracteres"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="repetir-senha">Confirmar a senha</Label>
+          <Input
+            id="repetir-senha"
+            type="password"
+            autoComplete="new-password"
+            value={repetir}
+            onChange={(e) => setRepetir(e.target.value)}
+            required
+            minLength={6}
+            placeholder="Digite de novo"
+          />
+        </div>
+        <Button type="submit" className="w-full" size="lg" disabled={busy}>
+          {busy && <Loader2 className="mr-2 size-4 animate-spin" />}
+          Salvar e entrar
+        </Button>
+      </form>
+      {voltar}
+    </>
   );
 }
 

@@ -64,6 +64,10 @@ export const entrarComUsuario = createServerFn({ method: "POST" })
 
     const { data: login, error } = await entrar(conta.user.email, data.senha);
     if (error || !login.session) throw new Error(ERRO_LOGIN);
+    const meta = conta.user.app_metadata ?? {};
+    if (meta.trocar_senha && meta.provisoria_expira_em && new Date(meta.provisoria_expira_em) < new Date()) {
+      throw new Error("A senha provisória venceu. Use Criar ou recuperar senha ou peça uma nova à administração.");
+    }
     return { access_token: login.session.access_token, refresh_token: login.session.refresh_token };
   });
 

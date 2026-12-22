@@ -13,6 +13,8 @@ banco**: conversa com o app pelas rotas abaixo, sempre com o header
 | `GET /api/public/whatsapp/oportunidades` | vagas da lista de espera |
 | `GET /api/public/whatsapp/avisos` | avisos para a administração (novo cadastro / plano escolhido) e números de destino |
 | `POST /api/public/whatsapp/avisos` | marca o aviso como enviado `{id}` (409 se já estava) |
+| `GET /api/public/whatsapp/codigos-senha` | códigos de senha esperando envio `{codigos: [{id, telefone, codigo, texto}]}` |
+| `POST /api/public/whatsapp/codigos-senha` | confirma o envio `{id}`: o código sai da fila (404 se já saiu ou venceu) |
 
 **Enviar só uma vez:** `whatsapp_notifications` tem `UNIQUE (reserva_id, tipo)`.
 O bot registra o envio; se já existir, recebe `409 {"duplicate": true}` e não reenvia.
@@ -35,3 +37,30 @@ O bot registra o envio; se já existir, recebe `409 {"duplicate": true}` e não 
 ## Voltar atrás
 
 Recolocar a URL antiga no `.env` do bot e reiniciar. A sessão do WhatsApp não muda.
+
+## Código de recuperar senha (v1.25.0)
+
+A pessoa pede o código no app e fica esperando, então o bot busca esta rota a cada **5 segundos**
+(as outras rotas podem continuar no ritmo de sempre). Para cada item: manda `texto` como está para
+`telefone` (mesmo formato das outras rotas) e depois confirma com `POST {id}`.
+Não gravar o código em log nem em arquivo. A fila fica só na memória do app e cada código vence em 10 minutos.
+
+Exemplo (Node, dentro do bot que já tem `APP_URL`, `TOKEN` e `enviarTexto(telefone, texto)`):
+
+```js
+async function buscarCodigosSenha() {
+  const h = { 'x-bot-token': TOKEN, 'content-type': 'application/json' }
+  try {
+    const r = await fetch(`${APP_URL}/api/public/whatsapp/codigos-senha`, { headers: h })
+    if (!r.ok) return
+    const { codigos } = await r.json()
+    for (const c of codigos) {
+      try {
+        await enviarTexto(c.telefone, c.texto)
+        await fetch(`${APP_URL}/api/public/whatsapp/codigos-senha`, { method: 'POST', headers: h, body: JSON.stringify({ id: c.id }) })
+      } catch (e) { console.error('codigo-senha: falha ao enviar', e.message) }
+    }
+  } catch (e) { console.error('codigo-senha: app fora', e.message) }
+}
+setInterval(buscarCodigosSenha, 5000)
+```
