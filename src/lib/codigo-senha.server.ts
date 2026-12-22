@@ -26,6 +26,7 @@ export const iguais = (a: string, b: string) =>
 const g = globalThis as unknown as {
   __wbcLimites?: Map<string, number[]>;
   __wbcFilaCodigos?: Map<string, PendenteWhatsapp>;
+  __wbcBotVistoEm?: number;
 };
 const limites = (g.__wbcLimites ??= new Map());
 
@@ -69,7 +70,11 @@ export function enfileirarWhatsapp(telefone: string, codigo: string) {
   fila.set(crypto.randomUUID(), { telefone, codigo, texto: textoWhatsapp(codigo), expira: Date.now() + VALIDADE_CODIGO_MS });
 }
 
+/** O bot buscou a fila há pouco? Sem isso o código ficaria parado (bot antigo ou fora do ar). */
+export const botBuscandoCodigos = () => Date.now() - (g.__wbcBotVistoEm ?? 0) < 2 * 60e3;
+
 export function pendentesWhatsapp() {
+  g.__wbcBotVistoEm = Date.now();
   limparFila();
   return [...fila].map(([id, p]) => ({ id, telefone: p.telefone, codigo: p.codigo, texto: p.texto }));
 }
@@ -157,11 +162,14 @@ export async function enviarCodigoSenha(supabaseAdmin: Admin, id: string, email?
   const [telefone, conectado] = await Promise.all([telefoneDaConta(supabaseAdmin, id), botConectado(supabaseAdmin)]);
   // contas sem e-mail usam o domínio interno DOMINIO_SEM_EMAIL (auth-usuario.functions), que nunca recebe nada
   const emailReal = email && !email.toLowerCase().endsWith("@sem-email.wbc.invalid") ? email : null;
-  const canal: Canal | null = telefone && conectado ? "whatsapp" : emailReal && emailConfigurado() ? "email" : null;
+  const zapOk = conectado && botBuscandoCodigos();
+  const canal: Canal | null = telefone && zapOk ? "whatsapp" : emailReal && emailConfigurado() ? "email" : null;
   if (!canal) {
     throw new Error(
       telefone && !conectado
         ? "o WhatsApp do bot está desconectado"
+        : telefone && !zapOk
+          ? "o bot ainda não busca os códigos no app"
         : emailReal
           ? "o envio por e-mail não está configurado"
           : "a conta não tem WhatsApp nem e-mail",

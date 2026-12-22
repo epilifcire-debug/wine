@@ -69,6 +69,12 @@ test("limite por hora", () => {
   assert.equal(srv.passouDoLimite("t:x", 3), true);
 });
 
+test("bot que não busca a fila não recebe código", async () => {
+  const { db } = fakeSupabase({ telefone: "(79)99999-0000", botConectado: true });
+  await assert.rejects(srv.enviarCodigoSenha(db, "u1", null), /ainda não busca/);
+  srv.pendentesWhatsapp(); // bot passou na rota
+});
+
 test("WhatsApp: código vai para a fila do bot, só o último vale, sai ao confirmar envio", async () => {
   const { db, codigos } = fakeSupabase({ telefone: "(79)99999-0000", botConectado: true });
   assert.equal(await srv.enviarCodigoSenha(db, "u1", null), "whatsapp");
