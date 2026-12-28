@@ -9,7 +9,8 @@ import { join, relative } from "node:path";
 const HASH = /-[A-Za-z0-9_-]{8}\.(mjs|js)\b/g;
 const LAZY = /_lazy_[A-Za-z0-9]{6}/g;
 const VOLATIL = /"(date|mtime)": "[^"]*"/g;
-const PASTA = process.cwd().split("\\").join("/");
+// Caminho absoluto da pasta de quem montou (C:/Users/..., /home/...), até src/ ou node_modules/.
+const PASTA = /(["'`])(?:[A-Za-z]:)?\/[^"'`\n]*?\/(src|node_modules)\//g;
 const publico = [];
 const servidor = [];
 
@@ -22,7 +23,7 @@ function andar(dir) {
       const c = readFileSync(p);
       if (rel.startsWith("public/")) publico.push(rel + "\0" + createHash("sha256").update(c).digest("hex"));
       else
-        for (const linha of c.toString("utf-8").split("\\\\").join("/").replaceAll(PASTA, ".").replace(VOLATIL, "").replace(HASH, "-H.$1").replace(LAZY, "_lazy_X").split("\n"))
+        for (const linha of c.toString("utf-8").split("\\\\").join("/").replace(PASTA, "$1./$2/").replace(VOLATIL, "").replace(HASH, "-H.$1").replace(LAZY, "_lazy_X").split("\n"))
           servidor.push(rel.replace(HASH, "-H.$1") + "\0" + linha);
     }
   }
