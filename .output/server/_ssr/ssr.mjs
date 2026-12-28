@@ -92,14 +92,14 @@ function renderErrorPage() {
         <button type="button" onclick="location.reload()">Tentar novamente</button>
         <a href="/">Início</a>
       </div>
-      <small>v1.27.0 · by: <a href="https://www.efcsys.com" target="_blank" rel="noopener">efcsys</a></small>
+      <small>v1.27.1 · by: <a href="https://www.efcsys.com" target="_blank" rel="noopener">efcsys</a></small>
     </main>
   </body>
 </html>`;
 }
 var serverEntryPromise;
 async function getServerEntry() {
-	if (!serverEntryPromise) serverEntryPromise = import("./server-D9RRme95.mjs").then((n) => n.t).then((m) => m.default ?? m);
+	if (!serverEntryPromise) serverEntryPromise = import("./server-r8-FN4sx.mjs").then((n) => n.t).then((m) => m.default ?? m);
 	return serverEntryPromise;
 }
 async function normalizeCatastrophicSsrResponse(response) {
