@@ -1,9 +1,10 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { painelPronto } from "@/lib/bulldog";
 import { trocarSenhaProvisoria } from "@/lib/codigo-senha.functions";
 import logo from "@/assets/wine-barbell-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/reset-password")({
 });
 
 function CriarSenha() {
+  useEffect(() => { painelPronto({ anima: false }); }, []);
   const trocar = useServerFn(trocarSenhaProvisoria);
   const [nova, setNova] = useState("");
   const [repetir, setRepetir] = useState("");

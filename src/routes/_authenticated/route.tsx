@@ -1,6 +1,20 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { useEffect } from "react";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/lib/auth";
+import { painelPronto } from "@/lib/bulldog";
+
+/** Avisa a abertura quando o painel já tem o nome da pessoa. Sem resposta, abre assim mesmo. */
+function PainelNaTela() {
+  const { loading, perfil } = useAuth();
+  const pronto = !loading && Boolean(perfil);
+  useEffect(() => {
+    const t = setTimeout(painelPronto, pronto ? 0 : loading ? 8000 : 2500);
+    return () => clearTimeout(t);
+  }, [pronto, loading]);
+  return null;
+}
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -26,6 +40,7 @@ export const Route = createFileRoute("/_authenticated")({
   },
   component: () => (
     <AppShell>
+      <PainelNaTela />
       <Outlet />
     </AppShell>
   ),

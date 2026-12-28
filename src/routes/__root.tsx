@@ -16,8 +16,10 @@ import { AuthProvider } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
 import { supabase } from "@/integrations/supabase/client";
 import { PwaManager } from "@/lib/pwa";
+import { ABERTURA_SCRIPT, painelPronto } from "@/lib/bulldog";
 
 function NotFoundComponent() {
+  useEffect(() => { painelPronto({ anima: false }); }, []);
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -43,6 +45,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   console.error(error);
   const router = useRouter();
   useEffect(() => {
+    painelPronto({ anima: false });
     reportLovableError(error instanceof Error ? error : new Error(String(error)), { boundary: "tanstack_root_error_component" });
   }, [error]);
 
@@ -133,6 +136,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <script dangerouslySetInnerHTML={{ __html: ABERTURA_SCRIPT }} />
         {children}
         <Scripts />
       </body>

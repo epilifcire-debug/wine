@@ -77,11 +77,3 @@ export function ondaTroca(
     })(t0);
   });
 }
-
-/** Onda na tela inteira: cobre tudo, roda onMeio (ex.: ir para o painel) e recua mostrando a tela nova. */
-export function ondaTela(onMeio: () => void | Promise<unknown>, cores = { onda: "#000", borda: "#B49B63" }) {
-  const tela = document.createElement("div");
-  tela.style.cssText = `position:fixed;inset:0;z-index:2147483000;pointer-events:none;overflow:hidden;--onda:${cores.onda};--onda-borda:${cores.borda}`;
-  document.body.appendChild(tela);
-  return ondaTroca(tela, { onMeio }).finally(() => tela.remove());
-}

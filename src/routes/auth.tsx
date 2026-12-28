@@ -11,7 +11,8 @@ import { Loader2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { erroTelefone, maskTelefone, telefoneValido } from "@/lib/format";
 import { cadastrarConta, entrarComUsuario } from "@/lib/auth-usuario.functions";
-import { ondaTela, ondaTroca } from "@/lib/login-onda";
+import { entrarComBulldog, painelPronto, prepararBulldog } from "@/lib/bulldog";
+import { ondaTroca } from "@/lib/login-onda";
 import { confirmarCodigoSenha, pedirCodigoSenha, verificarCodigoSenha } from "@/lib/codigo-senha.functions";
 import { CodigoOtp, type EstadoOtp } from "@/components/CodigoOtp";
 
@@ -56,9 +57,9 @@ function AuthPage() {
   const card = useRef<HTMLDivElement>(null);
   const entrando = useRef(false);
 
-  // Depois de entrar: a onda cobre a tela, o painel carrega por baixo e a onda recua já nele.
+  // Depois de entrar: o bulldog cobre a tela, o painel carrega por baixo e ele abre caminho.
   function irParaPainel() {
-    return ondaTela(() => navigate({ to: "/app", replace: true }));
+    return entrarComBulldog(() => navigate({ to: "/app", replace: true }));
   }
 
   // Troca de tela com a onda; o conteúdo muda quando o card está todo coberto.
@@ -69,7 +70,10 @@ function AuthPage() {
     }).then((rodou) => rodou && card.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true }));
   }
 
+  useEffect(prepararBulldog, []);
+
   useEffect(() => {
+    if (!authLoading && !session) painelPronto({ anima: false }); // sessão salva venceu: mostra o login
     if (authLoading || !session || entrando.current) return;
     navigate({ to: "/app", replace: true });
   }, [authLoading, session, navigate]);
@@ -77,7 +81,7 @@ function AuthPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    entrando.current = true; // segura o redirecionamento automático até a onda cobrir a tela
+    entrando.current = true; // segura o redirecionamento automático até o bulldog cobrir a tela
     try {
       if (mode === "login") {
         const login = email.trim();

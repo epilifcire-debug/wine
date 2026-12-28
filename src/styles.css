@@ -338,3 +338,20 @@
 
 /* quem pediu menos movimento: sem animação (o CodigoOtp já libera a nova senha na hora) */
 @media (prefers-reduced-motion: reduce) { .otp, .otp *, .otp-libera { animation: none !important; } }
+
+/* Abertura com o bulldog da logo (src/lib/bulldog.ts) */
+.abertura{position:fixed;inset:0;z-index:2147483000;background:#000;color:#fff;overflow:hidden;visibility:hidden;animation:ab-mostra 0s .3s forwards;--i:.3s}
+.abertura-entrar{visibility:visible;animation:ab-surge .26s ease-out both;--i:.15s}
+.ab-perto,.ab-chega{position:absolute;inset:0}
+.ab-perto{animation:ab-perto 8s cubic-bezier(.15,.6,.4,1) calc(var(--i) + .6s) both}
+.ab-chega{animation:ab-chega .62s cubic-bezier(.3,1.35,.5,1) var(--i) both}
+.ab-cao{--w:min(86vw,440px);position:absolute;left:calc(50% - var(--w)/2);top:calc(50% - var(--w)*.32738);width:var(--w);max-width:none;height:auto;transform-origin:50% 46.154%;animation:ab-repete 2.6s ease-in-out calc(var(--i) + .6s) infinite}
+.abertura-demora{position:absolute;inset:auto 0 max(40px,env(safe-area-inset-bottom));padding:0 24px;text-align:center;line-height:1.5;text-shadow:0 1px 8px #000;visibility:hidden;animation:ab-mostra 0s 10s forwards}
+.abertura-demora a{display:inline-block;margin-top:12px;padding:12px 20px;border-radius:12px;background:#B49B63;color:#0A0A0A;font-weight:600;text-shadow:none}
+.abertura-demora a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@keyframes ab-mostra{to{visibility:visible}}
+@keyframes ab-surge{from{opacity:0}}
+@keyframes ab-perto{from{transform:scale(1)}to{transform:scale(1.75)}}
+@keyframes ab-chega{from{opacity:0;transform:translateY(50vh) scale(.45)}40%{opacity:1}to{opacity:1;transform:none}}
+@keyframes ab-repete{0%,42%,50%,92%,100%{transform:none}15%,22%{transform:translateY(-20px) rotate(2deg)}65%,72%{transform:translateY(-20px) rotate(-2deg)}}
+@media (prefers-reduced-motion:reduce){.ab-perto,.ab-chega,.ab-cao{animation:none}}
