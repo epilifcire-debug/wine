@@ -26,8 +26,10 @@ export const Route = createFileRoute("/api/erro-tela")({
       POST: async ({ request }) => {
         const origem = request.headers.get("origin");
         if (origem && origem !== new URL(request.url).origin) return new Response(null, { status: 403 });
-        // A Shard põe o IP real no fim do X-Forwarded-For.
-        const ip = (request.headers.get("x-forwarded-for") ?? "").split(",").pop()?.trim() || "?";
+        // IP real contado do fim do X-Forwarded-For (o começo qualquer um inventa).
+        // Shard com domínio próprio = Cloudflare + proxy da Shard: PROXIES=2.
+        const ips = (request.headers.get("x-forwarded-for") ?? "").split(",").map((v) => v.trim());
+        const ip = ips[Math.max(0, ips.length - (Number(process.env.PROXIES) || 2))] || "?";
         if (!limitar(ip)) return new Response(null, { status: 429 });
         const texto = await request.text();
         if (texto.length > LIMITE_BYTES) return new Response(null, { status: 413 });
