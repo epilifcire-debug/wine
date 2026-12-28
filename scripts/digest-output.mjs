@@ -1,22 +1,31 @@
-// Impressão digital do .output, ignorando o que muda a cada build sem mudar o app
-// (data do build e mtime/ordem dos arquivos públicos). O CI compara antes e depois de montar.
+// Impressão digital do .output, para o CI saber se o .output commitado está em dia com o código.
+// O cliente (.output/public) sai igual byte a byte. No servidor, o Rollup muda a ordem dos trechos
+// e os hashes dos nomes conforme a pasta onde se monta; por isso lá compara as linhas sem os hashes
+// e sem a ordem. Data do build, mtime e a pasta do computador que montou também ficam de fora.
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
+const HASH = /-[A-Za-z0-9_-]{8}\.(mjs|js)\b/g;
+const LAZY = /_lazy_[A-Za-z0-9]{6}/g;
 const VOLATIL = /"(date|mtime)": "[^"]*"/g;
-const h = createHash("sha256");
+const PASTA = process.cwd().split("\\").join("/");
+const publico = [];
+const servidor = [];
+
 function andar(dir) {
-  for (const nome of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-    const p = join(dir, nome.name);
-    if (nome.isDirectory()) andar(p);
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) andar(p);
     else {
-      let c = readFileSync(p, "utf-8");
-      if (p.endsWith("nitro.json") || p.endsWith(join("server", "index.mjs")))
-        c = c.replace(VOLATIL, "").split("\n").sort().join("\n");
-      h.update(p + "\0" + c + "\0");
+      const rel = relative(".output", p).split("\\").join("/");
+      const c = readFileSync(p);
+      if (rel.startsWith("public/")) publico.push(rel + "\0" + createHash("sha256").update(c).digest("hex"));
+      else
+        for (const linha of c.toString("utf-8").split("\\\\").join("/").replaceAll(PASTA, ".").replace(VOLATIL, "").replace(HASH, "-H.$1").replace(LAZY, "_lazy_X").split("\n"))
+          servidor.push(rel.replace(HASH, "-H.$1") + "\0" + linha);
     }
   }
 }
 andar(".output");
-console.log(h.digest("hex"));
+console.log(createHash("sha256").update(publico.sort().join("\n") + "\n--\n" + servidor.sort().join("\n")).digest("hex"));
