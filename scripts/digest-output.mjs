@@ -28,4 +28,6 @@ function andar(dir) {
   }
 }
 andar(".output");
-console.log(createHash("sha256").update(publico.sort().join("\n") + "\n--\n" + servidor.sort().join("\n")).digest("hex"));
+const tudo = publico.sort().join("\n") + "\n--\n" + servidor.sort().join("\n");
+// --lista mostra as linhas comparadas (o CI usa para mostrar o que mudou).
+console.log(process.argv.includes("--lista") ? tudo : createHash("sha256").update(tudo).digest("hex"));
