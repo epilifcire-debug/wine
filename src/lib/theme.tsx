@@ -20,6 +20,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.classList.toggle("light", theme === "light");
     root.classList.toggle("dark", theme === "dark");
     localStorage.setItem("wbc-theme", theme);
+    // Cor do topo do celular acompanha o tema (fundo de cada um).
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", theme === "light" ? "#FAF9F7" : "#0A0A0A");
   }, [theme]);
 
   return (

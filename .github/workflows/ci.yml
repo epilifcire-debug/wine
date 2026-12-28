@@ -1,0 +1,23 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npx tsc --noEmit
+      - run: npm test
+      # O .output vai no repositório (a Shard não monta nada); confere se ficou em dia com o código.
+      - run: node scripts/digest-output.mjs > /tmp/antes.txt
+      - run: npm run build
+      - name: .output commitado está em dia
+        run: |
+          node scripts/digest-output.mjs > /tmp/depois.txt
+          diff /tmp/antes.txt /tmp/depois.txt || (echo "Rode npm run build e commite o .output" && exit 1)

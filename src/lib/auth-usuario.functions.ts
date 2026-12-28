@@ -47,7 +47,7 @@ const exato = (v: string) => v.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** Entra com nome de usuário (o e-mail nunca volta para o navegador). */
 export const entrarComUsuario = createServerFn({ method: "POST" })
-  .inputValidator((data) =>
+  .validator((data) =>
     z.object({ usuario: z.string().trim().min(1).max(40), senha: z.string().min(1).max(200) }).parse(data),
   )
   .handler(async ({ data }): Promise<Sessao> => {
@@ -73,7 +73,7 @@ export const entrarComUsuario = createServerFn({ method: "POST" })
 
 /** Cadastro sem confirmação por e-mail; e-mail opcional. */
 export const cadastrarConta = createServerFn({ method: "POST" })
-  .inputValidator((data) =>
+  .validator((data) =>
     z
       .object({
         nome: z.string().trim().min(2, "Informe seu nome.").max(80),

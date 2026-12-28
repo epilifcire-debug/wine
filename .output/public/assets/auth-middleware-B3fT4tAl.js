@@ -1,0 +1,1 @@
+import{Ht as e}from"./index-B7K_nzPL.js";var t=e({type:`function`});export{t};

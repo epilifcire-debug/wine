@@ -6,7 +6,7 @@ export const Route = createFileRoute("/health")({
     handlers: {
       GET: async () =>
         new Response(
-          JSON.stringify({ ok: true, versao: __APP_VERSION__, commit: __APP_COMMIT__ }),
+          JSON.stringify({ ok: true, versao: __APP_VERSION__ }),
           { headers: { "content-type": "application/json", "cache-control": "no-store" } },
         ),
     },

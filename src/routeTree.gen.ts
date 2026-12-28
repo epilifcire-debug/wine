@@ -25,6 +25,7 @@ import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedPerformanceRouteImport } from './routes/_authenticated/performance'
 import { Route as AuthenticatedPlanosRouteImport } from './routes/_authenticated/planos'
 import { Route as AuthenticatedWodRouteImport } from './routes/_authenticated/wod'
+import { Route as ApiErroTelaRouteImport } from './routes/api/erro-tela'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminAgendaRouteImport } from './routes/_authenticated/admin/agenda'
 import { Route as AuthenticatedAdminAlunosRouteImport } from './routes/_authenticated/admin/alunos'
@@ -130,6 +131,11 @@ const AuthenticatedWodRoute = AuthenticatedWodRouteImport.update({
   id: '/wod',
   path: '/wod',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiErroTelaRoute = ApiErroTelaRouteImport.update({
+  id: '/api/erro-tela',
+  path: '/api/erro-tela',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/admin/',
@@ -288,6 +294,7 @@ export interface FileRoutesByFullPath {
   '/performance': typeof AuthenticatedPerformanceRoute
   '/planos': typeof AuthenticatedPlanosRoute
   '/wod': typeof AuthenticatedWodRoute
+  '/api/erro-tela': typeof ApiErroTelaRoute
   '/admin/agenda': typeof AuthenticatedAdminAgendaRoute
   '/admin/alunos': typeof AuthenticatedAdminAlunosRoute
   '/admin/assiduidade': typeof AuthenticatedAdminAssiduidadeRoute
@@ -329,6 +336,7 @@ export interface FileRoutesByTo {
   '/performance': typeof AuthenticatedPerformanceRoute
   '/planos': typeof AuthenticatedPlanosRoute
   '/wod': typeof AuthenticatedWodRoute
+  '/api/erro-tela': typeof ApiErroTelaRoute
   '/admin/agenda': typeof AuthenticatedAdminAgendaRoute
   '/admin/alunos': typeof AuthenticatedAdminAlunosRoute
   '/admin/assiduidade': typeof AuthenticatedAdminAssiduidadeRoute
@@ -372,6 +380,7 @@ export interface FileRoutesById {
   '/_authenticated/performance': typeof AuthenticatedPerformanceRoute
   '/_authenticated/planos': typeof AuthenticatedPlanosRoute
   '/_authenticated/wod': typeof AuthenticatedWodRoute
+  '/api/erro-tela': typeof ApiErroTelaRoute
   '/_authenticated/admin/agenda': typeof AuthenticatedAdminAgendaRoute
   '/_authenticated/admin/alunos': typeof AuthenticatedAdminAlunosRoute
   '/_authenticated/admin/assiduidade': typeof AuthenticatedAdminAssiduidadeRoute
@@ -415,6 +424,7 @@ export interface FileRouteTypes {
     | '/performance'
     | '/planos'
     | '/wod'
+    | '/api/erro-tela'
     | '/admin/agenda'
     | '/admin/alunos'
     | '/admin/assiduidade'
@@ -456,6 +466,7 @@ export interface FileRouteTypes {
     | '/performance'
     | '/planos'
     | '/wod'
+    | '/api/erro-tela'
     | '/admin/agenda'
     | '/admin/alunos'
     | '/admin/assiduidade'
@@ -498,6 +509,7 @@ export interface FileRouteTypes {
     | '/_authenticated/performance'
     | '/_authenticated/planos'
     | '/_authenticated/wod'
+    | '/api/erro-tela'
     | '/_authenticated/admin/agenda'
     | '/_authenticated/admin/alunos'
     | '/_authenticated/admin/assiduidade'
@@ -531,6 +543,7 @@ export interface RootRouteChildren {
   HealthRoute: typeof HealthRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiErroTelaRoute: typeof ApiErroTelaRoute
   ApiPublicWhatsappAvisosRoute: typeof ApiPublicWhatsappAvisosRoute
   ApiPublicWhatsappCodigosSenhaRoute: typeof ApiPublicWhatsappCodigosSenhaRoute
   ApiPublicWhatsappHealthRoute: typeof ApiPublicWhatsappHealthRoute
@@ -653,6 +666,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/wod'
       preLoaderRoute: typeof AuthenticatedWodRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/erro-tela': {
+      id: '/api/erro-tela'
+      path: '/api/erro-tela'
+      fullPath: '/api/erro-tela'
+      preLoaderRoute: typeof ApiErroTelaRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
       id: '/_authenticated/admin/'
@@ -908,6 +928,7 @@ const rootRouteChildren: RootRouteChildren = {
   HealthRoute: HealthRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiErroTelaRoute: ApiErroTelaRoute,
   ApiPublicWhatsappAvisosRoute: ApiPublicWhatsappAvisosRoute,
   ApiPublicWhatsappCodigosSenhaRoute: ApiPublicWhatsappCodigosSenhaRoute,
   ApiPublicWhatsappHealthRoute: ApiPublicWhatsappHealthRoute,

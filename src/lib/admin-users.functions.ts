@@ -78,7 +78,7 @@ export const listarUsuarios = createServerFn({ method: "GET" })
 
 export const definirPerfil = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) =>
+  .validator((data) =>
     z
       .object({
         userId: z.string().uuid(),
@@ -283,7 +283,7 @@ export const listarContasSemFicha = createServerFn({ method: "GET" })
 /** Vincula manualmente uma ficha de aluno a uma conta de acesso. */
 export const vincularAlunoConta = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) =>
+  .validator((data) =>
     z.object({ alunoId: z.string().uuid(), userId: z.string().uuid() }).parse(data),
   )
   .handler(async ({ context, data }) => {
@@ -368,7 +368,7 @@ export const relatorioAlunos = createServerFn({ method: "GET" })
  */
 export const redefinirSenhaUsuario = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ userId: z.string().uuid() }).parse(data))
+  .validator((data) => z.object({ userId: z.string().uuid() }).parse(data))
   .handler(async ({ context, data }): Promise<{ senha?: string; motivo?: string; codigoEnviado?: "whatsapp" | "email" }> => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

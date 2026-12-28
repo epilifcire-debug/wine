@@ -41,7 +41,7 @@ async function entrarEDerrubarOutras(email: string, senha: string): Promise<Sess
 
 /** Pede o código. A resposta é sempre a mesma, exista ou não a conta. */
 export const pedirCodigoSenha = createServerFn({ method: "POST" })
-  .inputValidator((data) => z.object({ login: loginSchema }).parse(data))
+  .validator((data) => z.object({ login: loginSchema }).parse(data))
   .handler(async ({ data }) => {
     const srv = await import("@/lib/codigo-senha.server");
     const login = data.login.toLowerCase();
@@ -63,7 +63,7 @@ export const pedirCodigoSenha = createServerFn({ method: "POST" })
 
 /** Confere o código sem gastar (para a animação de acerto/erro). */
 export const verificarCodigoSenha = createServerFn({ method: "POST" })
-  .inputValidator((data) => z.object({ login: loginSchema, codigo: codigoSchema }).parse(data))
+  .validator((data) => z.object({ login: loginSchema, codigo: codigoSchema }).parse(data))
   .handler(async ({ data }) => {
     const srv = await import("@/lib/codigo-senha.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -73,7 +73,7 @@ export const verificarCodigoSenha = createServerFn({ method: "POST" })
 
 /** Confere de novo, grava a senha nova, gasta o código e já entra. */
 export const confirmarCodigoSenha = createServerFn({ method: "POST" })
-  .inputValidator((data) =>
+  .validator((data) =>
     z.object({ login: loginSchema, codigo: codigoSchema, senha: senhaSchema }).parse(data),
   )
   .handler(async ({ data }): Promise<Sessao> => {
@@ -95,7 +95,7 @@ export const confirmarCodigoSenha = createServerFn({ method: "POST" })
 /** Primeiro acesso com senha provisória: grava a senha escolhida e libera o app. */
 export const trocarSenhaProvisoria = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data) => z.object({ senha: senhaSchema }).parse(data))
+  .validator((data) => z.object({ senha: senhaSchema }).parse(data))
   .handler(async ({ context, data }): Promise<Sessao> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: conta } = await supabaseAdmin.auth.admin.getUserById(context.userId);
