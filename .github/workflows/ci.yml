@@ -20,5 +20,5 @@ jobs:
       - name: .output commitado está em dia
         run: |
           node scripts/digest-output.mjs --lista > /tmp/depois.txt
-          diff /tmp/antes.txt /tmp/depois.txt | cut -c1-300 | head -40
+          diff -a /tmp/antes.txt /tmp/depois.txt | cut -c1-300 | head -40
           cmp -s /tmp/antes.txt /tmp/depois.txt || (echo "Rode npm run build e commite o .output" && exit 1)
