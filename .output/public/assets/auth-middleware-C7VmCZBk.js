@@ -1,0 +1,1 @@
+import{Ht as e}from"./index-CerBe_Wi.js";var t=e({type:`function`});export{t};
