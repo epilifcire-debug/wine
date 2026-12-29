@@ -17,9 +17,7 @@ create table auth.mfa_factors (id uuid primary key default gen_random_uuid(), us
 grant usage on schema auth, private to anon, authenticated; grant execute on all functions in schema auth to anon, authenticated;
 create type public.app_role as enum ('admin','aluno','professor','admin_master');
 create table public.user_roles (user_id uuid, role public.app_role);
--- versões de hoje (migrações 20260730, 20260803, 20260826, 20260903)
-CREATE FUNCTION public.has_role(_user_id uuid, _role public.app_role) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = _user_id AND role = _role) $$;
-CREATE FUNCTION public.is_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT public.has_role(auth.uid(), 'admin') $$;
+-- versões de hoje (migrações 20260803, 20260826, 20260903)
 CREATE FUNCTION private.has_role(_user_id uuid, _role public.app_role) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$ SELECT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = _user_id AND role = _role) $$;
 CREATE FUNCTION private.is_admin_master() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$ SELECT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = auth.uid() AND lower(u.email) = 'epilif.cire@gmail.com') $$;
 CREATE FUNCTION private.is_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$ SELECT private.has_role(auth.uid(), 'admin') OR private.is_admin_master() $$;
@@ -28,7 +26,7 @@ create table public.alunos (id int, user_id uuid);
 alter table public.alunos enable row level security; grant all on public.alunos to authenticated;
 create policy sel on public.alunos for select to authenticated using (user_id = auth.uid() OR private.is_admin());
 create table public.x (id int); alter table public.x enable row level security; grant all on public.x to authenticated;
-create policy sel on public.x for select to authenticated using (public.is_admin());
+create policy sel on public.x for select to authenticated using (private.is_admin());
 insert into auth.users values ('00000000-0000-0000-0000-00000000000e','epilif.cire@gmail.com'),('00000000-0000-0000-0000-00000000000a','dono@x.com'),('00000000-0000-0000-0000-00000000000b','prof@x.com');
 insert into public.user_roles values ('00000000-0000-0000-0000-00000000000a','admin'),('00000000-0000-0000-0000-00000000000e','admin'),('00000000-0000-0000-0000-00000000000b','professor');
 insert into public.alunos values (1, null),(2,'00000000-0000-0000-0000-00000000000b'); insert into public.x values (1);
@@ -41,9 +39,9 @@ t "admin sem autenticador: senha basta" $A aal1 "select count(*)=2 from public.a
 t "master sem autenticador: senha basta" $E aal1 "select private.is_admin_master()"
 $P -c "insert into auth.mfa_factors (user_id,status) values ('$A','verified'),('$E','verified'),('$B','verified')"
 t "admin com autenticador, só senha: não vê alunos dos outros" $A aal1 "select count(*)=0 from public.alunos"
-t "admin com autenticador, só senha: public.is_admin falso" $A aal1 "select count(*)=0 from public.x"
+t "admin com autenticador, só senha: outra tabela de admin também fecha" $A aal1 "select count(*)=0 from public.x"
 t "admin com código: vê tudo" $A aal2 "select count(*)=2 from public.alunos"
-t "admin com código: public.is_admin" $A aal2 "select count(*)=1 from public.x"
+t "admin com código: outra tabela de admin abre" $A aal2 "select count(*)=1 from public.x"
 t "master com autenticador, só senha: não é master nem admin" $E aal1 "select not private.is_admin_master() and not private.is_admin()"
 t "master com código: é master" $E aal2 "select private.is_admin_master() and private.is_admin()"
 t "professor com fator e só senha continua professor" $B aal1 "select private.has_role(auth.uid(),'professor')"
@@ -56,4 +54,5 @@ t "obrigatória: com código entra" $A aal2 "select count(*)=1 from public.x"
 t "obrigatória: professor não muda" $B aal1 "select count(*)=1 from public.alunos"
 $P -f "${1:-$AQUI/../../supabase/pendente/v1.28.0_duas_etapas.sql}" >/dev/null
 t "rodar de novo volta ao modo inicial" $A aal1 "select count(*)=1 from public.x"
+t "public.has_role continua sem existir" $A aal1 "select to_regprocedure('public.has_role(uuid,public.app_role)') is null"
 echo "$ok passaram, $falha falharam"

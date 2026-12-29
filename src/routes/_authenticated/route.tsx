@@ -17,11 +17,11 @@ function DuasEtapas({ children }: { children: ReactNode }) {
   const token = session?.access_token;
   useEffect(() => {
     if (loading) return;
-    if (!isAdmin) return setEtapa("ok");
     let vivo = true;
+    // "codigo" só acontece em conta com autenticador (administração); o cadastro só é cobrado de admin.
     etapaPendente().then(
-      (e) => vivo && setEtapa(e),
-      () => vivo && setEtapa("codigo"),
+      (e) => vivo && setEtapa(e === "cadastrar" && !isAdmin ? "ok" : e),
+      () => vivo && setEtapa(isAdmin ? "codigo" : "ok"),
     );
     return () => {
       vivo = false;

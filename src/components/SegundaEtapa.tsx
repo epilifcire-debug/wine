@@ -28,6 +28,7 @@ async function limparPendentes() {
 
 function mensagem(e: unknown) {
   const t = String((e as { message?: string })?.message ?? e ?? "");
+  if (t === "sem-fator") return "Não encontrei o autenticador desta conta. Saia e entre de novo.";
   if (/rate|too many|429/i.test(t)) return "Muitas tentativas. Espere alguns minutos e tente de novo.";
   if (/invalid|code|totp|challenge/i.test(t)) return "Código incorreto. Confira se o horário do celular está automático.";
   return "Não deu para conferir agora. Verifique a internet e tente de novo.";
@@ -59,13 +60,14 @@ export function SegundaEtapa({
           const { data, error } = await supabase.auth.mfa.listFactors();
           if (error) throw error;
           const f = data.totp.find((x) => x.status === "verified");
-          if (vivo) setFator(f ? { id: f.id } : null);
+          if (!f) throw new Error("sem-fator");
+          if (vivo) setFator({ id: f.id });
           return;
         }
         await limparPendentes();
         const { data, error } = await supabase.auth.mfa.enroll({
           factorType: "totp",
-          friendlyName: "Google Authenticator",
+          friendlyName: `Google Authenticator ${Date.now()}`,
           issuer: "Wine Barbell Club",
         });
         if (error) throw error;

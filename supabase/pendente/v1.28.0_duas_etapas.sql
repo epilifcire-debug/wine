@@ -13,6 +13,7 @@ REVOKE ALL ON FUNCTION private.duas_etapas_ok() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION private.duas_etapas_ok() TO authenticated, anon, service_role;
 
 -- Mesmas regras de antes; papel de admin de quem está logado passa a exigir o código.
+-- (public.has_role e public.is_admin foram apagadas na migração 20260803051341 e não voltam.)
 CREATE OR REPLACE FUNCTION private.has_role(_user_id uuid, _role public.app_role)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
 AS $$
@@ -20,11 +21,6 @@ AS $$
      AND (_role::text NOT IN ('admin', 'admin_master') OR _user_id IS DISTINCT FROM auth.uid() OR private.duas_etapas_ok())
 $$;
 
-CREATE OR REPLACE FUNCTION public.has_role(_user_id uuid, _role public.app_role)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT EXISTS (SELECT 1 FROM public.user_roles WHERE user_id = _user_id AND role = _role)
-     AND (_role::text NOT IN ('admin', 'admin_master') OR _user_id IS DISTINCT FROM auth.uid() OR private.duas_etapas_ok())
-$$;
 
 CREATE OR REPLACE FUNCTION private.is_admin_master()
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
