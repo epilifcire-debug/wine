@@ -145,6 +145,18 @@ test("Admin Master: sem o autenticador não vê os alunos; com o código vê; se
   assert.deepEqual(papel.data.map((x) => x.role), ["professor"]);
   const volta = await chamarFn("definirPerfil", r.data.session.access_token, { userId: aluno2.id, perfil: "aluno" });
   assert.equal(volta.status, 200, volta.texto);
+  // Painel: indicadores contados no banco
+  const ind = await c.rpc("indicadores_aulas", { desde: "2020-01-01" });
+  assert.equal(ind.error, null, ind.error?.message);
+  assert.ok(Array.isArray(ind.data));
+});
+
+test("saúde: /health confere o banco e o login", async () => {
+  const r = await fetch(`${APP}/health`);
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.banco, true);
+  assert.equal(j.login, true);
 });
 
 test("rotas do bot respondem com o token", async () => {

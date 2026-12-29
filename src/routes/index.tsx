@@ -182,8 +182,8 @@ function Index() {
             src={logo.url}
             alt={`Logo do ${SITE.nome}`}
             className="w-48 md:w-72"
-            width={512}
-            height={768}
+            width={612}
+            height={900}
           />
         </section>
 
@@ -211,11 +211,25 @@ function Index() {
               <h2 id="titulo-planos" className="font-display text-4xl text-[#B49B63]">
                 Planos
               </h2>
-              <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {vitrine.planos.map((p) => {
+              {vitrine.planos.length > 1 && (
+                <p className="mt-2 text-sm text-white/50 sm:hidden">
+                  Deslize para o lado para ver os {vitrine.planos.length} planos.
+                </p>
+              )}
+              {/* Celular: carrossel que encaixa um plano por vez. Telas maiores: grade. */}
+              <div className="planos-trilho mt-6 sm:mt-8">
+                {vitrine.planos.map((p, i) => {
                   const itens = itensPlano(p.beneficios).slice(0, 5);
                   return (
-                    <article key={p.id} className="flex flex-col rounded-xl border border-white/10 bg-[#111] p-5">
+                    <article
+                      key={p.id}
+                      className={`plano-cartao flex flex-col rounded-xl border bg-[#111] p-5 ${i === 0 ? "border-[#B49B63]" : "border-white/10"}`}
+                    >
+                      {i === 0 && (
+                        <span className="mb-2 self-start rounded-full bg-[#B49B63] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-black">
+                          Destaque
+                        </span>
+                      )}
                       <h3 className="font-display text-2xl">{p.nome}</h3>
                       <p className="mt-1 text-2xl font-semibold text-[#B49B63]">
                         {reais(p.preco_centavos)}{" "}

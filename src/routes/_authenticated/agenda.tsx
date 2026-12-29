@@ -1,6 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { NumeroRola } from "@/components/NumeroRola";
+import { Comemora } from "@/components/Comemora";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CalendarPlus, Clock, User2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -247,6 +249,13 @@ function Agenda() {
   }
 
 
+  const [festa, setFesta] = useState<{ id: string; em: number } | null>(null);
+  useEffect(() => {
+    if (!festa) return;
+    const t = setTimeout(() => setFesta(null), 1400);
+    return () => clearTimeout(t);
+  }, [festa]);
+
   const reservar = useMutation({
     mutationFn: async (horario: Horario) => {
       if (!aluno?.id) throw new Error("Ficha de aluno não encontrada.");
@@ -269,11 +278,13 @@ function Agenda() {
     },
     onSuccess: (horario) => {
       toast.success("Aula reservada!");
+      setFesta({ id: horario.id, em: Date.now() });
+      navigator.vibrate?.(18);
       qc.invalidateQueries({ queryKey: qk.reservas });
       qc.invalidateQueries({ queryKey: ["ocupacao"] });
       qc.invalidateQueries({ queryKey: ["day-uses"] });
       qc.invalidateQueries({ queryKey: ["lista-espera"] });
-      setAulaCalendario(horario);
+      setTimeout(() => setAulaCalendario(horario), 900); // deixa ver o check antes da janela da agenda
     },
 
     onError: (e: Error) => {
@@ -412,8 +423,9 @@ function Agenda() {
                   return (
                     <article
                       key={h.id}
-                      className="surface-panel flex items-center gap-3 px-4 py-3"
+                      className="surface-panel relative flex items-center gap-3 px-4 py-3"
                     >
+                      {festa?.id === h.id && <Comemora key={festa.em} />}
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-display text-lg text-foreground">
                           {h.modalidades?.nome ?? "Aula"}
@@ -428,7 +440,7 @@ function Agenda() {
                             {h.instrutor}
                           </span>
                           <span className={restantes <= 2 ? "text-primary" : undefined}>
-                            {restantes} vaga{restantes === 1 ? "" : "s"}
+                            <NumeroRola valor={restantes} /> vaga{restantes === 1 ? "" : "s"}
                           </span>
                         </div>
                       </div>

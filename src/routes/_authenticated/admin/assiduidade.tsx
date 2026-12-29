@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { NumeroRola } from "@/components/NumeroRola";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { diasAtrasISO, fetchIndicadoresAulas, resumirIndicadores } from "@/lib/queries";
@@ -120,7 +121,7 @@ function Lista({ titulo, itens }: { titulo: string; itens: [string, number][] })
 function Stat({ label, valor }: { label: string; valor: number | string }) {
   return (
     <div className="surface-panel px-3 py-4 text-center">
-      <p className="font-display text-3xl text-gold-gradient">{valor}</p>
+      <p className="font-display text-3xl text-gold-gradient"><NumeroRola valor={valor} /></p>
       <p className="mt-1 text-[10px] tracking-wide text-muted-foreground uppercase">{label}</p>
     </div>
   );

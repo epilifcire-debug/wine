@@ -379,3 +379,32 @@
 .aviso-cao-caixa{width:min(62vw,260px)}
 .aviso-cao{width:100%;height:auto;transform-origin:50% 46%;animation:ab-repete 2.6s ease-in-out .4s infinite}
 @media (prefers-reduced-motion:reduce){.aviso-cao{animation:none}}
+
+/* Planos na home: no celular um carrossel com encaixe (sem JS); a partir de 640px, grade. */
+.planos-trilho{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:20px;margin-inline:-20px;padding:4px 20px 12px;scrollbar-width:none;overscroll-behavior-x:contain}
+.planos-trilho::-webkit-scrollbar{display:none}
+.plano-cartao{flex:0 0 84%;scroll-snap-align:center}
+@media (min-width:640px){
+  .planos-trilho{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;overflow:visible;margin:0;padding:0}
+  .plano-cartao{flex:none}
+}
+@media (min-width:1024px){.planos-trilho{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (prefers-reduced-motion:no-preference){.planos-trilho{scroll-behavior:smooth}}
+
+/* Números que rolam (indicadores, recordes, vagas). */
+.numero-rola{display:inline-flex;align-items:flex-end;line-height:1;font-variant-numeric:tabular-nums}
+.numero-rola>span{height:1em;line-height:1}
+.numero-rola-casa{display:inline-block;height:1em;line-height:1;overflow:hidden}
+.numero-rola-fita{display:flex;flex-direction:column;transition:transform .9s cubic-bezier(.2,.9,.25,1.05)}
+.numero-rola-fita>span{display:block;height:1em;line-height:1;text-align:center}
+@media (prefers-reduced-motion:reduce){.numero-rola-fita{transition:none}}
+
+/* Reserva confirmada: check que se desenha e lascas douradas saindo do centro. */
+.comemora{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2}
+.comemora i{position:absolute;width:7px;height:11px;border-radius:2px;background:linear-gradient(135deg,#F2DFA7,#B49B63 55%,#7A6234);opacity:0;animation:comemora-lasca .9s cubic-bezier(.15,.7,.3,1) forwards}
+.comemora-check{width:44px;height:44px;fill:#0A0A0A;stroke:#D9C27F;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;animation:comemora-surge .35s ease-out both}
+.comemora-check path{stroke-width:2.4;stroke-dasharray:16;stroke-dashoffset:16;animation:comemora-traca .4s .2s ease-out forwards}
+@keyframes comemora-lasca{0%{opacity:1;transform:rotate(var(--a)) translateY(0) rotate(0)}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(var(--d)*-1)) rotate(220deg)}}
+@keyframes comemora-surge{from{transform:scale(.4);opacity:0}}
+@keyframes comemora-traca{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){.comemora i{display:none}.comemora-check,.comemora-check path{animation:none;stroke-dashoffset:0}}

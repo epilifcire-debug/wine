@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { NumeroRola } from "@/components/NumeroRola";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -256,7 +257,7 @@ function Stat({
 }) {
   const conteudo = (
     <>
-      <p className="font-display text-3xl text-gold-gradient">{valor}</p>
+      <p className="font-display text-3xl text-gold-gradient"><NumeroRola valor={valor} /></p>
       <p className="mt-1 text-[10px] tracking-wide text-muted-foreground uppercase">{label}</p>
     </>
   );

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { NumeroRola } from "@/components/NumeroRola";
 import { dataISOBrasilia, todayISO } from "@/lib/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -305,13 +306,13 @@ function PerformancePage() {
                 <Trophy className="size-3.5" /> Melhor marca
               </p>
               <p className="font-display text-2xl text-foreground">
-                {melhor != null ? `${melhor} kg` : "—"}
+                {melhor != null ? <NumeroRola valor={`${melhor} kg`} /> : "—"}
               </p>
             </div>
             <div className="surface-panel p-4">
               <p className="eyebrow">Última marca</p>
               <p className="font-display text-2xl text-foreground">
-                {ultima != null ? `${ultima} kg` : "—"}
+                {ultima != null ? <NumeroRola valor={`${ultima} kg`} /> : "—"}
               </p>
             </div>
           </div>

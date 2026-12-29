@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { NumeroRola } from "@/components/NumeroRola";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
@@ -138,7 +139,7 @@ function Dashboard() {
             </div>
             <div className="shrink-0 text-right">
               <p className="font-display text-2xl text-foreground">
-                {ilimitado ? <span aria-label="ilimitadas">∞</span> : (restantes?.valor ?? 0)}
+                {ilimitado ? <span aria-label="ilimitadas">∞</span> : <NumeroRola valor={restantes?.valor ?? 0} />}
               </p>
               <p className="text-[11px] text-muted-foreground">
                 {ilimitado ? "aulas" : `aulas restantes ${restantes?.periodo === "mês" ? "no mês" : "na semana"}`}
