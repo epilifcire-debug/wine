@@ -36,7 +36,7 @@ function DuasEtapas({ children }: { children: ReactNode }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-8" style={{ backgroundColor: "#000000" }}>
       <div className="w-full max-w-sm">
-        <img src={logo.url} alt="Wine Barbell Club" className="mx-auto h-28 w-auto" width={512} height={768} />
+        <img src={logo.url} alt="Wine Barbell Club" className="mx-auto h-28 w-auto" width={612} height={900} />
         <h1 className="mt-4 text-center font-display text-[40px] leading-none tracking-wide text-foreground">
           {etapa === "cadastrar" ? "Proteja seu acesso" : "Código"}
         </h1>

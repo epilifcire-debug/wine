@@ -61,7 +61,7 @@ function CriarSenha() {
   return (
     <main className="flex min-h-screen items-center justify-center px-6" style={{ backgroundColor: "#000000" }}>
       <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4">
-        <img src={logo.url} alt="Wine Barbell Club" className="mx-auto h-24 w-auto" width={512} height={768} />
+        <img src={logo.url} alt="Wine Barbell Club" className="mx-auto h-24 w-auto" width={612} height={900} />
         <h1 className="text-center font-display text-4xl text-gold-gradient">Crie sua senha</h1>
         <p className="text-center text-sm text-muted-foreground">
           Você entrou com uma senha provisória. Escolha a sua para continuar.

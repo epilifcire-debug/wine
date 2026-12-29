@@ -157,7 +157,7 @@ function AuthPage() {
         <div className="login-rim" aria-hidden="true" />
         <div className="login-brand">
           <div className="login-chk" aria-hidden="true" />
-          <img src={logo.url} alt="Wine Barbell Club" className="login-logo" width={512} height={768} />
+          <img src={logo.url} alt="Wine Barbell Club" className="login-logo" width={612} height={900} />
           <p className="login-tag">{PAINEL[mode][0]}</p>
           <h1 className="login-title">{PAINEL[mode][1]}</h1>
           <p className="login-text">{PAINEL[mode][2]}</p>

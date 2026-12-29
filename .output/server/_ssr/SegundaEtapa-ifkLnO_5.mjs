@@ -1,6 +1,6 @@
 import { o as __toESM } from "../_runtime.mjs";
 import { t as supabase } from "./client-Dp2CVmuw.mjs";
-import { p as Button } from "./router-BFC8nUvG.mjs";
+import { p as Button } from "./router-2weM5sJw.mjs";
 import { u as require_react } from "../_libs/@floating-ui/react-dom+[...].mjs";
 import { F as require_jsx_runtime } from "../_libs/@radix-ui/react-alert-dialog+[...].mjs";
 import { C as LoaderCircle } from "../_libs/lucide-react.mjs";

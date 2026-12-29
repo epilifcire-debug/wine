@@ -109,7 +109,7 @@ function Index() {
   if (!mostrar) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-black px-6">
-        <img src={logo.url} alt={SITE.nome} className="w-56 max-w-[70vw]" width={512} height={768} />
+        <img src={logo.url} alt={SITE.nome} className="w-56 max-w-[70vw]" width={612} height={900} />
         <p className="eyebrow">Carregando…</p>
       </main>
     );
@@ -126,7 +126,7 @@ function Index() {
       <header className="sticky top-0 z-20 border-b border-white/10 bg-[#0A0A0A]/90 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3">
           <a href="/" className="flex items-center gap-3" aria-label={SITE.nome}>
-            <img src={logo.url} alt="" className="h-10 w-auto" width={512} height={768} />
+            <img src={logo.url} alt="" className="h-10 w-auto" width={612} height={900} />
             <span className="font-display text-xl text-[#B49B63]">{SITE.nome}</span>
           </a>
           <Link

@@ -25,6 +25,26 @@ function totp(secret) {
   return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1e6).padStart(6, "0");
 }
 
+// Chama uma server function como o navegador faz (id lido do build em .output).
+import { readFileSync, readdirSync } from "node:fs";
+import { toJSON } from "seroval";
+function idFn(nome) {
+  const dir = new URL("../../.output/server/_ssr/", import.meta.url);
+  for (const f of readdirSync(dir)) {
+    const m = readFileSync(new URL(f, dir), "utf8").match(new RegExp(`id: "([a-f0-9]{64})",\\s*name: "${nome}"`));
+    if (m) return m[1];
+  }
+  throw new Error(`server function ${nome} não achada no build`);
+}
+async function chamarFn(nome, token, data) {
+  const r = await fetch(`${APP}/_serverFn/${idFn(nome)}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-tsr-serverFn": "true", authorization: `Bearer ${token}`, origin: APP },
+    body: JSON.stringify(toJSON({ data, context: {} })),
+  });
+  return { status: r.status, texto: await r.text() };
+}
+
 const sufixo = Date.now().toString(36);
 let aluno, aluno2;
 
@@ -118,6 +138,13 @@ test("Admin Master: sem o autenticador não vê os alunos; com o código vê; se
   assert.ok(apaga.error, "sessão só com senha apagou o autenticador");
   const r = await c.auth.refreshSession();
   assert.equal(JSON.parse(Buffer.from(r.data.session.access_token.split(".")[1], "base64url")).aal, "aal2");
+  // Tela Usuários: o Master troca o perfil de um aluno (server function, mesmo caminho do navegador).
+  const perfil = await chamarFn("definirPerfil", r.data.session.access_token, { userId: aluno2.id, perfil: "professor" });
+  assert.equal(perfil.status, 200, perfil.texto);
+  const papel = await admin.from("user_roles").select("role").eq("user_id", aluno2.id);
+  assert.deepEqual(papel.data.map((x) => x.role), ["professor"]);
+  const volta = await chamarFn("definirPerfil", r.data.session.access_token, { userId: aluno2.id, perfil: "aluno" });
+  assert.equal(volta.status, 200, volta.texto);
 });
 
 test("rotas do bot respondem com o token", async () => {

@@ -17,27 +17,18 @@ import { ThemeProvider } from "@/lib/theme";
 import { supabase } from "@/integrations/supabase/client";
 import { PwaManager } from "@/lib/pwa";
 import { ABERTURA_SCRIPT, painelPronto } from "@/lib/bulldog";
+import { TelaAviso } from "@/components/TelaAviso";
+
+const BOTAO = "inline-flex min-h-11 items-center justify-center rounded-md px-5 text-sm font-medium transition-colors";
 
 function NotFoundComponent() {
   useEffect(() => { painelPronto({ anima: false }); }, []);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="font-display text-7xl text-gold-gradient">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Página não encontrada</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          O conteúdo que você procura não existe ou foi movido.
-        </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
-          >
-            Voltar ao início
-          </Link>
-        </div>
-      </div>
-    </div>
+    <TelaAviso numero="404" titulo="Página não encontrada" texto="O bulldog procurou em todo o box e não achou esta página. Ela pode ter mudado de lugar.">
+      <Link to="/" className={`${BOTAO} bg-primary text-primary-foreground hover:opacity-90`}>
+        Voltar ao início
+      </Link>
+    </TelaAviso>
   );
 }
 
@@ -50,38 +41,25 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          Esta página não carregou
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Algo deu errado. Tente novamente ou volte para o início.
-        </p>
-        {import.meta.env.DEV && (
-          <pre className="mt-4 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border p-2 text-left text-xs text-muted-foreground">
-            {error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}
-          </pre>
-        )}
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90"
-          >
-            Tentar novamente
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Início
-          </a>
-        </div>
-      </div>
-    </div>
+    <TelaAviso titulo="Esta página não carregou" texto="Algo deu errado do nosso lado. Tente de novo ou volte para o início.">
+      {import.meta.env.DEV && (
+        <pre className="mb-2 max-h-40 w-full overflow-auto whitespace-pre-wrap break-words rounded-md border border-border p-2 text-left text-xs text-muted-foreground">
+          {error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ""}` : String(error)}
+        </pre>
+      )}
+      <button
+        onClick={() => {
+          router.invalidate();
+          reset();
+        }}
+        className={`${BOTAO} bg-primary text-primary-foreground hover:opacity-90`}
+      >
+        Tentar novamente
+      </button>
+      <a href="/" className={`${BOTAO} border border-input bg-background text-foreground hover:bg-accent`}>
+        Início
+      </a>
+    </TelaAviso>
   );
 }
 

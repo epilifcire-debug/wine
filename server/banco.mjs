@@ -59,7 +59,12 @@ export async function garantirMaster(url, { authUrl, chaveServico, senha }) {
   const c = new pg.Client(conexao(url));
   await c.connect();
   try {
-    if ((await c.query("SELECT 1 FROM wine_auth.users WHERE lower(email) = $1", [MASTER_EMAIL])).rowCount) return "já existe";
+    const existe = (await c.query("SELECT 1 FROM wine_auth.users WHERE lower(email) = $1", [MASTER_EMAIL])).rowCount > 0;
+    if (existe) {
+      // Entrou pelo Google antes do Master ser criado: o gatilho de cadastro o fez aluno. Promove sempre.
+      await promover(c);
+      return "já existe (papel conferido)";
+    }
     if (!/^\d{6}$/.test(String(senha ?? ""))) return "sem MASTER_SENHA de 6 números: Admin Master não criado";
     const r = await fetch(`${authUrl}/admin/users`, {
       method: "POST",
@@ -73,19 +78,26 @@ export async function garantirMaster(url, { authUrl, chaveServico, senha }) {
       }),
     });
     if (!r.ok) throw new Error(`GoTrue recusou criar o Admin Master: ${r.status} ${await r.text()}`);
-    // mesmo bloco de docs/admin/admin-master.sql (o gatilho de cadastro cria todo mundo como aluno)
-    await c.query(`DO $$
-      DECLARE v uuid;
-      BEGIN
-        -- como a chave de serviço: os gatilhos de proteção liberam o que o Supabase liberava para o service_role
-        PERFORM set_config('request.jwt.claims', '{"role":"wine_servico"}', true);
-        SELECT id INTO v FROM wine_auth.users WHERE lower(email) = '${MASTER_EMAIL}' LIMIT 1;
-        DELETE FROM wine.user_roles WHERE user_id = v AND role <> 'admin_master';
-        INSERT INTO wine.user_roles (user_id, role) VALUES (v, 'admin_master') ON CONFLICT (user_id, role) DO NOTHING;
-        UPDATE wine.alunos SET ativo = false WHERE user_id = v;
-      END $$`);
+    await promover(c);
     return "criado";
   } finally {
     await c.end();
   }
+}
+
+// mesmo bloco de docs/admin/admin-master.sql (o gatilho de cadastro cria todo mundo como aluno)
+async function promover(c) {
+  await c.query(`DO $$
+    DECLARE v uuid;
+    BEGIN
+      -- como a chave de serviço: os gatilhos de proteção liberam o que o Supabase liberava para o service_role
+      PERFORM set_config('request.jwt.claims', '{"role":"wine_servico"}', true);
+      SELECT id INTO v FROM wine_auth.users WHERE lower(email) = '${MASTER_EMAIL}' LIMIT 1;
+      DELETE FROM wine.user_roles WHERE user_id = v AND role <> 'admin_master';
+      INSERT INTO wine.user_roles (user_id, role) VALUES (v, 'admin_master') ON CONFLICT (user_id, role) DO NOTHING;
+      UPDATE wine.alunos SET ativo = false WHERE user_id = v;
+      -- quem entrou pelo Google fica sem usuário: deixa entrar como "eric", se ninguém usa
+      UPDATE wine.profiles SET username = 'eric'
+        WHERE id = v AND username IS NULL AND NOT EXISTS (SELECT 1 FROM wine.profiles WHERE lower(username) = 'eric');
+    END $$`);
 }

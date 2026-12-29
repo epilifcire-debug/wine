@@ -1,1 +1,0 @@
-import{Gt as e,Ut as t}from"./index-BAVSyr5P.js";import{t as n}from"./auth-middleware-CqoSZ3vd.js";var r=t({method:`GET`}).middleware([n]).handler(e(`c543ecf7a0423d66c365662bb61790401c9e8385e3ebb895c94e3838806bd7e4`));export{r as contarOcupacao};

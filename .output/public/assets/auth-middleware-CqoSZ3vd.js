@@ -1,1 +1,0 @@
-import{Ht as e}from"./index-BAVSyr5P.js";var t=e({type:`function`});export{t};
