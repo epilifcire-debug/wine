@@ -272,27 +272,31 @@ export function AppShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const path = useRouterState({ select: (s) => s.location.pathname });
 
+  // Plano escolhido esperando pagamento: avisa o admin. Sem tempo real fora do Supabase, consulta a cada 60 s.
   useEffect(() => {
     if (!isAdmin) return;
-    const channel = supabase
-      .channel("admin-planos-pendentes")
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "notificacoes", filter: "tipo=eq.admin_plano_pendente" },
-        (payload) => {
-          const n = payload.new as { titulo: string; mensagem: string };
-          toast.info(n.titulo, {
-            description: n.mensagem,
-            duration: 12000,
-            action: { label: "Ver", onClick: () => navigate({ to: "/admin/financeiro" }) },
-          });
-          queryClient.invalidateQueries({ queryKey: qk.notificacoes });
-        },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
+    let desde = new Date().toISOString();
+    const olhar = async () => {
+      if (document.hidden) return;
+      const { data } = await supabase
+        .from("notificacoes")
+        .select("titulo, mensagem, data_envio")
+        .eq("tipo", "admin_plano_pendente")
+        .gt("data_envio", desde)
+        .order("data_envio", { ascending: true })
+        .limit(10);
+      if (!data?.length) return;
+      desde = data[data.length - 1].data_envio;
+      for (const n of data)
+        toast.info(n.titulo, {
+          description: n.mensagem,
+          duration: 12000,
+          action: { label: "Ver", onClick: () => navigate({ to: "/admin/financeiro" }) },
+        });
+      queryClient.invalidateQueries({ queryKey: qk.notificacoes });
     };
+    const id = window.setInterval(olhar, 60_000);
+    return () => window.clearInterval(id);
   }, [isAdmin, navigate, queryClient]);
 
   useEffect(() => {

@@ -1,7 +1,7 @@
-// Gera db/002_wine.sql a partir das migrações do Supabase (supabase/migrations + pendentes), trocando os nomes
+// Gera db/002_*.sql (um por migração) a partir das migrações do Supabase (supabase/migrations + pendentes), trocando os nomes
 // que colidiriam no servidor efcsys, dividido com outros apps. Regras e policies ficam idênticas.
 // Uso: node scripts/gerar-schema.mjs   (o teste de banco roda sobre o resultado: tests/db/shard.sh)
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 
 export function trocar(sql) {
   return sql
@@ -29,15 +29,16 @@ const arquivos = [
   "supabase/pendente/v1.24.0_day_use_regras_do_plano.sql",
   "supabase/pendente/v1.28.0_duas_etapas.sql",
 ];
-let sql = "-- GERADO por scripts/gerar-schema.mjs a partir de supabase/. Não editar à mão.\n";
-for (const f of arquivos) {
+// um arquivo por migração, como no Supabase: cada um roda na própria transação (ALTER TYPE ... ADD VALUE exige)
+for (const f of readdirSync(new URL("db/", raiz))) if (/^002_\d{3}_.*\.sql$/.test(f) || f === "002_wine.sql") rmSync(new URL(`db/${f}`, raiz));
+arquivos.forEach((f, i) => {
   let s = trocar(ler(f));
-  // Realtime não existe fora do Supabase (o app consulta de tempo em tempo)
   s = s.replace(/^CREATE SCHEMA IF NOT EXISTS wine_privado;$/m, "-- (schema criado por scripts/papeis-admin.mjs)");
+  // Realtime não existe fora do Supabase (o app consulta de tempo em tempo)
   s = s.replace(/^\s*ALTER PUBLICATION supabase_realtime[^;]*;\s*$/gim, "-- (Realtime removido)");
-  sql += `\n-- ===== ${f}\n${s}\n`;
-}
-writeFileSync(new URL("db/002_wine.sql", raiz), sql);
-writeFileSync(new URL("db/003_duas_etapas_obrigatoria.sql", raiz),
+  const nome = f.split("/").pop().replace(/_[0-9a-f-]{36}(?=\.sql$)/, "");
+  writeFileSync(new URL(`db/002_${String(i + 1).padStart(3, "0")}_${nome}`, raiz), `-- GERADO por scripts/gerar-schema.mjs a partir de ${f}. Não editar à mão.\n${s}\n`);
+});
+writeFileSync(new URL("db/100_duas_etapas_obrigatoria.sql", raiz),
   "-- GERADO por scripts/gerar-schema.mjs. Admin só entra com o Google Authenticator.\n" + trocar(ler("supabase/pendente/v1.28.0_duas_etapas_obrigatoria.sql")));
-console.log(`ok: db/002_wine.sql (${arquivos.length} arquivos) e db/003_duas_etapas_obrigatoria.sql`);
+console.log(`ok: db/002_*.sql (${arquivos.length} arquivos) e db/100_duas_etapas_obrigatoria.sql`);

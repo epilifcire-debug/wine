@@ -18,6 +18,7 @@ function ipDoPedido() {
 async function entrarEDerrubarOutras(email: string, senha: string): Promise<Sessao> {
   const { createClient } = await import("@supabase/supabase-js");
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { ipReal } = await import("@/lib/ip.server");
   const url = process.env.SUPABASE_URL!;
   const chave = process.env.SUPABASE_PUBLISHABLE_KEY!;
   const fetchChave: typeof fetch = (input, init) => {
@@ -25,6 +26,7 @@ async function entrarEDerrubarOutras(email: string, senha: string): Promise<Sess
     if (chave.startsWith("sb_") && headers.get("Authorization") === `Bearer ${chave}`)
       headers.delete("Authorization");
     headers.set("apikey", chave);
+    headers.set("x-forwarded-for", ipReal());
     return fetch(input, { ...init, headers });
   };
   const cliente = createClient(url, chave, {

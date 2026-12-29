@@ -1,5 +1,5 @@
 # Wine: banco do Supabase para o Postgres da Shard
-Status: rascunho revisado (esperando o Eric)
+Status: aprovado (29/12, com o catálogo); construído na branch banco-shard, falta publicar
 Nível: Completo (login, permissões, duas etapas)
 
 ## Problema e objetivo
@@ -86,7 +86,9 @@ O `src/server.ts` (que já embrulha o `fetch` do app) repassa `/rest/v1/*` e `/a
 7. Build sem `supabase.co`; `/health` mostra 2.0.0 e banco ok; app abaixo de 512 MB.
 
 ## Andamento
-- 29/12: levantamento, documento, revisão dos peixinhos e teste local do GoTrue + PostgREST feitos. Próximo: aprovação do Eric; depois papéis na Shard, teste dos binários pelo proxy da Shard, código e testes.
+- 29/12: Eric aprovou com o catálogo. Papéis e schemas criados na Shard (`scripts/papeis-admin.mjs`); GoTrue e PostgREST testados pelo proxy da Shard (login responde, PostgREST troca para `wine_anon`). Código feito: `index.js` (sobe GoTrue, migrações, Admin Master, PostgREST, portão interno 127.0.0.1:54321 para as server functions), `src/lib/gateway.server.ts` (porta do navegador, lista de rotas do login, Storage), `client.ts`, `AppShell` (consulta a cada 60 s), e-mails reservados e IP real no login por usuário. Migrações: um arquivo por migração do Supabase (`db/002_NNN_*.sql`; `ALTER TYPE ... ADD VALUE` exige transação própria) e `db/100_duas_etapas_obrigatoria.sql`.
+- Testes: `bash tests/shard/rodar.sh` (Postgres 16 local + app inteiro): 7 de 7 (visitante, rotas do login fechadas, cadastro com gatilho, aluno vê só o dele, foto com policies e link assinado, Master sem código não vê alunos e com código vê, senha sozinha não apaga o autenticador, refresh mantém `aal2`, rotas do bot). `npm test` 6 de 6. Limite do GoTrue: 30 senhas erradas por IP e depois 429. Memória local: Node ~95 MB + GoTrue ~28 MB + PostgREST ~27 MB.
+- Falta: migrações e catálogo no banco da Shard (`scripts/migrar.mjs`, `scripts/copiar-catalogo.mjs`), variáveis no painel, sim do Eric para a main, MASTER_SENHA e cadastro do autenticador.
 
 ## Revisão dos peixinhos
 Rodada 1 (Leitor, Crítico, Simplificador), 29/12:

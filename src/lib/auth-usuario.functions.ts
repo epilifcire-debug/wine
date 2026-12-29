@@ -21,6 +21,7 @@ type Sessao = { access_token: string; refresh_token: string };
 /** Cliente descartável só para o login (não reaproveita o cliente de serviço). */
 async function entrar(email: string, senha: string) {
   const { createClient } = await import("@supabase/supabase-js");
+  const { ipReal } = await import("@/lib/ip.server");
   const url = process.env.SUPABASE_URL;
   const chave = process.env.SUPABASE_PUBLISHABLE_KEY;
   if (!url || !chave) throw new Error("Configuração do servidor incompleta (SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY).");
@@ -31,6 +32,7 @@ async function entrar(email: string, senha: string) {
       headers.delete("Authorization");
     }
     headers.set("apikey", chave);
+    headers.set("x-forwarded-for", ipReal()); // o limite de tentativas do login conta por pessoa, não pelo servidor
     return fetch(input, { ...init, headers });
   };
   const cliente = createClient(url, chave, {
@@ -39,6 +41,9 @@ async function entrar(email: string, senha: string) {
   });
   return cliente.auth.signInWithPassword({ email, password: senha });
 }
+
+// o banco dá papel de Master/admin a estes e-mails (is_admin_master e handle_new_user): só entram pelo Google ou pela subida
+const EMAILS_RESERVADOS = ["epilif.cire@gmail.com", "winebarbellclub@gmail.com"];
 
 const ERRO_LOGIN = "Usuário, e-mail ou senha incorretos.";
 
@@ -97,6 +102,7 @@ export const cadastrarConta = createServerFn({ method: "POST" })
       .maybeSingle();
     if (existente) throw new Error("Este nome de usuário já está em uso.");
 
+    if (data.email && EMAILS_RESERVADOS.includes(data.email)) throw new Error("Este e-mail já está em uso.");
     const email = data.email || `${data.usuario}@${DOMINIO_SEM_EMAIL}`;
     const { error: criarErr } = await supabaseAdmin.auth.admin.createUser({
       email,

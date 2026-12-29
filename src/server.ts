@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { gateway } from "./lib/gateway.server";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -46,7 +47,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 // Cabeçalhos de segurança em todas as respostas.
 // A CSP é mínima de propósito (bloqueia o app dentro de iframes e plugins) para não
-// quebrar Supabase, Google Fonts nem o login com Google.
+// quebrar o login, Google Fonts nem o login com Google.
 const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "X-Frame-Options": "DENY",
@@ -71,6 +72,9 @@ function withSecurityHeaders(response: Response): Response {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      // login, dados e fotos (contrato do Supabase) antes das páginas do app
+      const portao = await gateway(request);
+      if (portao) return withSecurityHeaders(portao);
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return withSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
