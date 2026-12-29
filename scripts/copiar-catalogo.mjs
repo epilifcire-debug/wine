@@ -1,5 +1,6 @@
 // Copia SÓ o catálogo do Supabase antigo para o banco da Shard: modalidades, planos e a configuração dos avisos do
-// WhatsApp (escolha do Eric, 29/12). Nenhuma conta, reserva ou pagamento. Mantém os ids. Pode rodar de novo (atualiza).
+// WhatsApp (escolha do Eric, 29/12). Nenhuma conta, reserva ou pagamento. Mantém os ids e tira os planos e modalidades de
+// exemplo que as migrações antigas semeiam. Pode rodar de novo (atualiza). Só antes de haver uso real.
 // Rodar dentro do container do app na Shard (lá estão as variáveis):
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... DATABASE_URL=<wine_dono> node scripts/copiar-catalogo.mjs
 import pg from "pg";
@@ -26,6 +27,11 @@ try {
     const sets = usar.filter((k) => k !== pk).map((k) => `"${k}" = excluded."${k}"`).join(", ");
     for (const l of linhas)
       await c.query(`INSERT INTO wine.${t} (${lista}) SELECT ${lista} FROM json_populate_record(null::wine.${t}, $1) ON CONFLICT ("${pk}") DO UPDATE SET ${sets}`, [JSON.stringify(l)]);
+    // as migrações antigas semeiam planos e modalidades de exemplo: fica só o que o Eric tinha no app
+    if (t !== "whatsapp_config") {
+      const sai = await c.query(`DELETE FROM wine.${t} WHERE NOT ("${pk}" = ANY($1::uuid[])) RETURNING nome`, [linhas.map((l) => l[pk])]);
+      if (sai.rowCount) console.log(`${t}: tirados os de exemplo das migrações: ${sai.rows.map((x) => x.nome).join(", ")}`);
+    }
     const n = (await c.query(`SELECT count(*)::int n FROM wine.${t}`)).rows[0].n;
     console.log(`${t}: ${linhas.length} no Supabase, ${n} na Shard`);
   }
