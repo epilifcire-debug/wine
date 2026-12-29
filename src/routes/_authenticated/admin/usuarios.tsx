@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
-import { definirPerfil, listarUsuarios, type UsuarioAdmin } from "@/lib/admin-users.functions";
+import { definirPerfil, listarUsuarios, zerarDuasEtapas, type UsuarioAdmin } from "@/lib/admin-users.functions";
 import { RedefinirSenhaButton } from "@/components/RedefinirSenhaButton";
 import { maskTelefone } from "@/lib/format";
 import {
@@ -42,7 +42,7 @@ const GRUPOS: { titulo: string; vazio: string; perfis: UsuarioAdmin["perfil"][] 
 ];
 
 function UsuariosAdmin() {
-  const { isAdmin, user, loading } = useAuth();
+  const { isAdmin, isAdminMaster, user, loading } = useAuth();
   const qc = useQueryClient();
   const listar = useServerFn(listarUsuarios);
   const definir = useServerFn(definirPerfil);
@@ -130,6 +130,9 @@ function UsuariosAdmin() {
                     <RedefinirSenhaButton userId={u.id} nome={u.nome} variante="texto" />
                   </div>
                 )}
+                {isAdminMaster && u.perfil === "admin" && u.id !== user?.id && (
+                  <ZerarDuasEtapasButton userId={u.id} nome={u.nome} />
+                )}
               </div>
             </div>
                     ))}
@@ -141,5 +144,27 @@ function UsuariosAdmin() {
         </div>
       )}
     </>
+  );
+}
+
+/** Celular perdido ou trocado: apaga o Google Authenticator do admin; ele cadastra de novo na próxima entrada. */
+function ZerarDuasEtapasButton({ userId, nome }: { userId: string; nome: string }) {
+  const zerar = useServerFn(zerarDuasEtapas);
+  const m = useMutation({
+    mutationFn: () => zerar({ data: { userId } }),
+    onSuccess: () => toast.success(`Duas etapas de ${nome} zeradas. Na próxima entrada, cadastra o celular de novo.`),
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Não foi possível zerar."),
+  });
+  return (
+    <button
+      type="button"
+      className="mt-2 text-sm text-muted-foreground underline-offset-4 hover:underline disabled:opacity-50"
+      disabled={m.isPending}
+      onClick={() => {
+        if (window.confirm(`Zerar o Google Authenticator de ${nome}? Use quando a pessoa perdeu ou trocou de celular.`)) m.mutate();
+      }}
+    >
+      {m.isPending ? "Zerando…" : "Zerar duas etapas"}
+    </button>
   );
 }

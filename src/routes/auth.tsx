@@ -15,6 +15,7 @@ import { entrarComBulldog, painelPronto, prepararBulldog } from "@/lib/bulldog";
 import { ondaTroca } from "@/lib/login-onda";
 import { confirmarCodigoSenha, pedirCodigoSenha, verificarCodigoSenha } from "@/lib/codigo-senha.functions";
 import { CodigoOtp, type EstadoOtp } from "@/components/CodigoOtp";
+import { SegundaEtapa, etapaPendente } from "@/components/SegundaEtapa";
 
 export const Route = createFileRoute("/auth")({
   component: AuthPage,
@@ -34,12 +35,13 @@ export const Route = createFileRoute("/auth")({
   }),
 });
 
-type Mode = "login" | "signup" | "reset";
+type Mode = "login" | "signup" | "reset" | "mfa";
 
 const PAINEL: Record<Mode, [string, string, string]> = {
   login: ["Bem-vindo de volta", "Bora treinar", "Entre para ver suas aulas, reservar horários e acompanhar seu plano."],
   signup: ["Primeira vez aqui?", "Entre pro crew", "Crie sua conta, escolha um plano e reserve sua primeira aula na Atalaia."],
   reset: ["Criar ou recuperar senha", "Sem estresse", "Mandamos um código de 6 números pelo WhatsApp ou pelo e-mail da sua conta."],
+  mfa: ["Área da administração", "Mais uma etapa", "Conta de administração entra com a senha e o código do Google Authenticator."],
 };
 
 function AuthPage() {
@@ -60,6 +62,13 @@ function AuthPage() {
   // Depois de entrar: o bulldog cobre a tela, o painel carrega por baixo e ele abre caminho.
   function irParaPainel() {
     return entrarComBulldog(() => navigate({ to: "/app", replace: true }));
+  }
+
+  // Conta com Google Authenticator (administração): pede o código no próprio card antes do bulldog.
+  // Admin que ainda não cadastrou vai para o painel e o app pede o cadastro lá (_authenticated).
+  async function depoisDaSenha() {
+    if ((await etapaPendente().catch(() => "ok")) === "codigo") return trocar("mfa");
+    await irParaPainel();
   }
 
   // Troca de tela com a onda; o conteúdo muda quando o card está todo coberto.
@@ -93,7 +102,7 @@ function AuthPage() {
           const { error } = await supabase.auth.setSession(sessao);
           if (error) throw error;
         }
-        await irParaPainel();
+        await depoisDaSenha();
       } else {
         if (!telefoneValido(telefone)) {
           throw new Error(erroTelefone(telefone) ?? "Informe seu WhatsApp com DDD.");
@@ -135,7 +144,8 @@ function AuthPage() {
       setBusy(false);
       return;
     }
-    await irParaPainel();
+    await depoisDaSenha();
+    setBusy(false);
   }
 
   return (
@@ -155,17 +165,30 @@ function AuthPage() {
 
         <div className="login-side">
         <h2 className="font-display text-[44px] leading-none tracking-wide text-foreground">
-          {mode === "signup" ? "Criar conta" : mode === "reset" ? "Recuperar senha" : "Entrar"}
+          {mode === "signup" ? "Criar conta" : mode === "reset" ? "Recuperar senha" : mode === "mfa" ? "Código" : "Entrar"}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           {mode === "signup"
             ? "Leva um minuto. Sem confirmação por e-mail."
             : mode === "reset"
               ? "O código vale 10 minutos."
-              : "Use seu usuário ou e-mail."}
+              : mode === "mfa"
+                ? "Do Google Authenticator, muda a cada 30 segundos."
+                : "Use seu usuário ou e-mail."}
         </p>
 
-        {mode === "reset" ? (
+        {mode === "mfa" ? (
+          <SegundaEtapa
+            modo="codigo"
+            onPronto={() => void irParaPainel()}
+            onSair={async () => {
+              await supabase.auth.signOut();
+              entrando.current = false;
+              setSenha("");
+              trocar("login");
+            }}
+          />
+        ) : mode === "reset" ? (
           <RecuperarSenha
             loginInicial={email}
             onVoltar={() => trocar("login")}
@@ -177,7 +200,7 @@ function AuthPage() {
                 throw error;
               }
               toast.success("Senha salva. Bem-vindo de volta!");
-              await irParaPainel();
+              await depoisDaSenha();
             }}
           />
         ) : (

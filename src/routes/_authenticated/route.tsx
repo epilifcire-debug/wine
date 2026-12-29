@@ -1,9 +1,57 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { useEffect } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AppShell } from "@/components/AppShell";
 import { useAuth } from "@/lib/auth";
 import { painelPronto } from "@/lib/bulldog";
+import { SegundaEtapa, etapaPendente, type Etapa } from "@/components/SegundaEtapa";
+import logo from "@/assets/wine-barbell-logo.png.asset.json";
+
+/**
+ * Administração entra com senha + Google Authenticator. Sessão de admin sem o código (abrir já logado,
+ * Google, senha recuperada) ou admin que ainda não cadastrou para aqui, antes do painel. Aluno e professor passam direto.
+ */
+function DuasEtapas({ children }: { children: ReactNode }) {
+  const { isAdmin, loading, session, signOut } = useAuth();
+  const [etapa, setEtapa] = useState<Etapa | null>(null);
+  const token = session?.access_token;
+  useEffect(() => {
+    if (loading) return;
+    if (!isAdmin) return setEtapa("ok");
+    let vivo = true;
+    etapaPendente().then(
+      (e) => vivo && setEtapa(e),
+      () => vivo && setEtapa("codigo"),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [loading, isAdmin, token]);
+  useEffect(() => {
+    if (etapa && etapa !== "ok") painelPronto({ anima: false });
+  }, [etapa]);
+
+  if (etapa === "ok") return <>{children}</>;
+  if (etapa === null) return null; // a abertura do bulldog cobre a tela enquanto confere
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-8" style={{ backgroundColor: "#000000" }}>
+      <div className="w-full max-w-sm">
+        <img src={logo.url} alt="Wine Barbell Club" className="mx-auto h-28 w-auto" width={512} height={768} />
+        <h1 className="mt-4 text-center font-display text-[40px] leading-none tracking-wide text-foreground">
+          {etapa === "cadastrar" ? "Proteja seu acesso" : "Código"}
+        </h1>
+        <SegundaEtapa
+          modo={etapa}
+          onPronto={() => setEtapa("ok")}
+          onSair={async () => {
+            await signOut();
+            window.location.replace("/auth");
+          }}
+        />
+      </div>
+    </main>
+  );
+}
 
 /** Avisa a abertura quando o painel já tem o nome da pessoa. Sem resposta, abre assim mesmo. */
 function PainelNaTela() {
@@ -39,9 +87,11 @@ export const Route = createFileRoute("/_authenticated")({
     return { user: data.user };
   },
   component: () => (
-    <AppShell>
-      <PainelNaTela />
-      <Outlet />
-    </AppShell>
+    <DuasEtapas>
+      <AppShell>
+        <PainelNaTela />
+        <Outlet />
+      </AppShell>
+    </DuasEtapas>
   ),
 });

@@ -120,7 +120,22 @@ export const definirPerfil = createServerFn({ method: "POST" })
   });
 
 /** Administração (admin ou master) — usada nas listagens administrativas. */
+/**
+ * Admin com Google Authenticator cadastrado só age com a sessão que passou pelo código (aal2).
+ * Vale mesmo antes do SQL v1.28.0: estas rotas usam a chave de serviço, que não passa pelo RLS.
+ */
+async function exigirSegundaEtapa(context: any) {
+  if ((context?.claims as any)?.aal === "aal2") return;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.auth.admin.mfa.listFactors({ userId: context.userId });
+  if (error) throw new Error("Não foi possível conferir o acesso. Tente de novo.");
+  if (data.factors.some((f) => f.status === "verified")) {
+    throw new Error("Confirme o código do Google Authenticator para continuar.");
+  }
+}
+
 async function assertAdmin(context: any) {
+  await exigirSegundaEtapa(context);
   const email = String((context?.claims as any)?.email ?? "").toLowerCase();
   if (email === ADMIN_MASTER_EMAIL) return;
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -396,4 +411,27 @@ export const redefinirSenhaUsuario = createServerFn({ method: "POST" })
     } catch (e) {
       return { senha, motivo: e instanceof Error ? e.message : "o código não pôde ser enviado" };
     }
+  });
+
+/**
+ * Admin Master apaga o Google Authenticator de outro administrador (celular perdido ou trocado).
+ * Na próxima entrada, a pessoa cadastra de novo. Ninguém zera o próprio por aqui.
+ */
+export const zerarDuasEtapas = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data) => z.object({ userId: z.string().uuid() }).parse(data))
+  .handler(async ({ context, data }): Promise<{ ok: true }> => {
+    await assertAdmin(context);
+    if (String((context?.claims as any)?.email ?? "").toLowerCase() !== ADMIN_MASTER_EMAIL) {
+      throw new Error("Só o Administrador Master pode zerar as duas etapas.");
+    }
+    if (data.userId === context.userId) throw new Error("Para trocar o seu celular, fale com o suporte.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: lista, error } = await supabaseAdmin.auth.admin.mfa.listFactors({ userId: data.userId });
+    if (error) throw new Error("Não foi possível zerar agora.");
+    for (const f of lista.factors) {
+      const { error: e } = await supabaseAdmin.auth.admin.mfa.deleteFactor({ id: f.id, userId: data.userId });
+      if (e) throw new Error("Não foi possível zerar agora.");
+    }
+    return { ok: true };
   });
