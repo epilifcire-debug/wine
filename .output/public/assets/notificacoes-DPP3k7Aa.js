@@ -1,1 +1,0 @@
-import{a as e}from"./client-oIwVPigi.js";import{St as t}from"./index-DWGkSr3z.js";import{n}from"./AppShell-BO-UDm3p.js";import{r}from"./useRouter-BwiS45aQ.js";var i=r();function a(){let{isAdmin:r,loading:a}=t();return a?(0,i.jsx)(n,{children:`Carregando…`}):(0,i.jsx)(e,{to:r?`/admin/notificacoes`:`/app`,replace:!0})}export{a as component};

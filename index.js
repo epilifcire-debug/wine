@@ -5,7 +5,7 @@
 //   3. as variáveis SUPABASE_* apontam para eles (nunca para o Supabase de verdade) e o Nitro sobe.
 // Ver docs/projetos/banco-shard.md.
 import { spawn } from "node:child_process";
-import { copyFileSync, chmodSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { accessSync, constants, copyFileSync, chmodSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import http from "node:http";
 import { assinar, segredoJwt } from "./server/jwt.mjs";
 import { garantirMaster, migrar } from "./server/banco.mjs";
@@ -28,14 +28,20 @@ const agora = () => Math.floor(Date.now() / 1000);
 // chave de serviço só na memória: renovada a cada subida, nunca vai para o navegador nem para o painel
 const CHAVE_SERVICO = assinar({ role: "wine_servico", iss: "wine", aud: "authenticated", iat: agora(), exp: agora() + 400 * 86400 }, JWT);
 
-// binários oficiais: copiados para /tmp com permissão de executar (o volume /app pode perder o +x)
-const BIN = "/tmp/wine-bin";
-mkdirSync(BIN, { recursive: true });
-for (const b of ["gotrue", "postgrest"]) {
-  copyFileSync(new URL(`./bin/${b}`, import.meta.url), `${BIN}/${b}.novo`);
-  chmodSync(`${BIN}/${b}.novo`, 0o755);
-  renameSync(`${BIN}/${b}.novo`, `${BIN}/${b}`); // troca mesmo com um binário antigo ainda em uso
-}
+// binários oficiais: rodam direto de bin/; se o deploy tirou a permissão de executar, vão para /tmp
+// (copiar sempre dobrava ~60 MB de cache de arquivo na memória do container)
+const BIN = (() => {
+  const daqui = new URL("./bin", import.meta.url).pathname;
+  try { for (const b of ["gotrue", "postgrest"]) accessSync(`${daqui}/${b}`, constants.X_OK); return daqui; } catch {}
+  const tmp = "/tmp/wine-bin";
+  mkdirSync(tmp, { recursive: true });
+  for (const b of ["gotrue", "postgrest"]) {
+    copyFileSync(`${daqui}/${b}`, `${tmp}/${b}.novo`);
+    chmodSync(`${tmp}/${b}.novo`, 0o755);
+    renameSync(`${tmp}/${b}.novo`, `${tmp}/${b}`); // troca mesmo com um binário antigo ainda em uso
+  }
+  return tmp;
+})();
 
 const pgUrl = (u) => { const e = new URL(u); e.searchParams.delete("ssl"); if (process.env.DATABASE_SSL !== "false") e.searchParams.set("sslmode", "require"); else e.searchParams.set("sslmode", "disable"); return e.toString(); };
 
@@ -83,6 +89,8 @@ const envAuth = {
   GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true", GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10",
   GOTRUE_RATE_LIMIT_HEADER: "X-Forwarded-For",
   GOTRUE_LOG_LEVEL: "warn",
+  // a Shard mostra 80 núcleos do servidor: sem limite, Go e Haskell abrem uma fila (e memória) por núcleo
+  GOMAXPROCS: "2", GOMEMLIMIT: "40MiB",
   ...(env("GOOGLE_CLIENT_ID") ? {
     GOTRUE_EXTERNAL_GOOGLE_ENABLED: "true", GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: env("GOOGLE_CLIENT_ID"),
     GOTRUE_EXTERNAL_GOOGLE_SECRET: "so-id-token", GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: `${APP_URL}/auth/v1/callback`,
@@ -101,7 +109,7 @@ console.log(`[banco] ${novos} migração(ões) nova(s)`);
 console.log(`[banco] Admin Master: ${await garantirMaster(env("DATABASE_URL"), { authUrl: `http://127.0.0.1:${PORTA_AUTH}`, chaveServico: CHAVE_SERVICO, senha: env("MASTER_SENHA") })}`);
 
 // 3. PostgREST
-subir("postgrest", [], {
+subir("postgrest", ["+RTS", "-N2", "-A1m", "-RTS"], { // 2 núcleos, berçário de 1 MB: de ~52 MB para ~6 MB
   PGRST_DB_URI: pgUrl(env("POSTGREST_DB_URL")), PGRST_DB_SCHEMAS: "wine", PGRST_DB_ANON_ROLE: "wine_anon", PGRST_DB_EXTRA_SEARCH_PATH: "wine",
   PGRST_DB_POOL: "4", PGRST_DB_MAX_ROWS: "1000", PGRST_DB_PREPARED_STATEMENTS: "false", PGRST_DB_CHANNEL_ENABLED: "false",
   PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: String(PORTA_REST), PGRST_JWT_SECRET: JWT, PGRST_LOG_LEVEL: "warn",

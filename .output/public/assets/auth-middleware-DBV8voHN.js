@@ -1,1 +1,0 @@
-import{Ht as e}from"./index-DWGkSr3z.js";var t=e({type:`function`});export{t};
