@@ -55,7 +55,13 @@ function subir(nome, args, envFilho) {
 }
 let encerrando = false;
 process.on("exit", () => { for (const f of filhos) f.kill("SIGTERM"); }); // erro na subida não deixa filho órfão
-for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => { encerrando = true; for (const f of filhos) f.kill("SIGTERM"); setTimeout(() => process.exit(0), 3000).unref(); });
+// Atualização: o Nitro para de aceitar e termina os pedidos em andamento; só depois o banco interno fecha.
+for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => {
+  if (encerrando) return;
+  encerrando = true;
+  setTimeout(() => { for (const f of filhos) f.kill("SIGTERM"); }, 8000).unref();
+  setTimeout(() => process.exit(0), 10000).unref();
+});
 
 async function esperar(url, nome, ms = 60_000) {
   const fim = Date.now() + ms;
@@ -112,7 +118,7 @@ console.log(`[banco] Admin Master: ${await garantirMaster(env("DATABASE_URL"), {
 subir("postgrest", ["+RTS", "-N2", "-A1m", "-RTS"], { // 2 núcleos, berçário de 1 MB: de ~52 MB para ~6 MB
   PGRST_DB_URI: pgUrl(env("POSTGREST_DB_URL")), PGRST_DB_SCHEMAS: "wine", PGRST_DB_ANON_ROLE: "wine_anon", PGRST_DB_EXTRA_SEARCH_PATH: "wine",
   PGRST_DB_POOL: "4", PGRST_DB_MAX_ROWS: "1000", PGRST_DB_PREPARED_STATEMENTS: "false", PGRST_DB_CHANNEL_ENABLED: "false",
-  PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: String(PORTA_REST), PGRST_JWT_SECRET: JWT, PGRST_LOG_LEVEL: "warn",
+  PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: String(PORTA_REST), PGRST_JWT_SECRET: JWT, PGRST_LOG_LEVEL: "warn", PGRST_ADMIN_SERVER_PORT: String(PORTA_REST + 1),
 });
 await esperar(`http://127.0.0.1:${PORTA_REST}/`, "PostgREST");
 
@@ -134,6 +140,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = CHAVE_SERVICO;
 process.env.WINE_JWT_SECRET = JWT;
 process.env.WINE_REST = `http://127.0.0.1:${PORTA_REST}`;
 process.env.WINE_AUTH = `http://127.0.0.1:${PORTA_AUTH}`;
+process.env.WINE_PRONTO = `http://127.0.0.1:${PORTA_REST + 1}/ready`; // 200 só com o banco respondendo
 for (const k of ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PROJECT_ID"]) delete process.env[k];
 
 console.log(`[start] v${montada} na porta ${process.env.PORT}`);

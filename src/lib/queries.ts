@@ -597,58 +597,47 @@ export async function fetchMinhaListaEspera(alunoId?: string) {
   return (data ?? []) as ListaEspera[];
 }
 
-export type DemandaListaEspera = ListaEspera & {
-  horarios: {
-    horario: string;
-    modalidades: { nome: string } | null;
-  } | null;
-};
-
-/** Demanda da fila usada pelos indicadores administrativos. */
-export async function fetchDemandaListaEspera(desdeISO?: string) {
-  let query = supabase
-    .from("lista_espera")
-    .select("id, horario_id, aluno_id, status, oportunidade_em, oportunidade_expira_em, created_at, horarios!inner(horario, modalidades(nome))")
-    .not("status", "in", '("removido","cancelado")')
-    .order("created_at", { ascending: false })
-    .limit(2000);
-  if (desdeISO) query = query.gte("created_at", `${desdeISO}T00:00:00.000Z`);
-  const { data, error } = await query;
-  if (error) throw error;
-  return (data ?? []) as unknown as DemandaListaEspera[];
-}
-
 /* ───────────── Parte 8: indicadores administrativos ───────────── */
 
-export type ReservaAssiduidade = {
-  id: string;
-  status: string;
-  presenca: string;
-  checkin_em: string | null;
-  aluno_id: string;
+/** Uma linha por aula com reserva ou fila no período, já contada no banco (wine.indicadores_aulas). */
+export type IndicadorAula = {
   horario_id: string;
-  horarios: {
-    data: string;
-    horario: string;
-    limite_vagas: number;
-    cancelada: boolean;
-    modalidades: { nome: string } | null;
-  } | null;
+  horario: string;
+  modalidade: string;
+  limite_vagas: number;
+  confirmadas: number;
+  presentes: number;
+  faltas: number;
+  canceladas: number;
+  fila: number;
 };
 
-/** Reservas com dados da aula para calcular frequência, faltas e ocupação. */
-export async function fetchAssiduidade(desdeISO?: string) {
-  let query = supabase
-    .from("reservas")
-    .select(
-      "id, status, presenca, checkin_em, aluno_id, horario_id, horarios!inner(data, horario, limite_vagas, cancelada, modalidades(nome))",
-    )
-    .order("created_at", { ascending: false })
-    .limit(2000);
-  if (desdeISO) query = query.gte("horarios.data", desdeISO);
-  const { data, error } = await query;
+export async function fetchIndicadoresAulas(desdeISO: string) {
+  const { data, error } = await supabase.rpc("indicadores_aulas" as never, { desde: desdeISO } as never);
   if (error) throw error;
-  return (data ?? []) as unknown as ReservaAssiduidade[];
+  return (data ?? []) as unknown as IndicadorAula[];
+}
+
+/** Soma as aulas: frequência, faltas, ocupação média e a procura por turma e horário. */
+export function resumirIndicadores(aulas: IndicadorAula[], { contarFila = false } = {}) {
+  let presentes = 0, faltas = 0, canceladas = 0, confirmadas = 0, somaOcupacao = 0, aulasComVaga = 0;
+  const porModalidade = new Map<string, number>();
+  const porHora = new Map<string, number>();
+  const soma = (m: Map<string, number>, k: string, n: number) => n && m.set(k, (m.get(k) ?? 0) + n);
+  for (const a of aulas) {
+    presentes += a.presentes; faltas += a.faltas; canceladas += a.canceladas; confirmadas += a.confirmadas;
+    if (a.confirmadas > 0 && a.limite_vagas > 0) { somaOcupacao += a.confirmadas / a.limite_vagas; aulasComVaga++; }
+    const procura = a.confirmadas + (contarFila ? a.fila : 0);
+    soma(porModalidade, a.modalidade, procura);
+    soma(porHora, a.horario, procura);
+  }
+  const avaliadas = presentes + faltas;
+  return {
+    presentes, faltas, canceladas, confirmadas,
+    frequencia: avaliadas > 0 ? Math.round((presentes / avaliadas) * 100) : 0,
+    ocupacaoMedia: aulasComVaga > 0 ? Math.round((somaOcupacao / aulasComVaga) * 100) : 0,
+    porModalidade, porHora,
+  };
 }
 
 export function diasAtrasISO(dias: number, base = new Date()) {

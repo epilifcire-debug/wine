@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { diasAtrasISO, fetchAssiduidade } from "@/lib/queries";
+import { diasAtrasISO, fetchIndicadoresAulas, resumirIndicadores } from "@/lib/queries";
 import { formatHora } from "@/lib/format";
 import { AdminGuard } from "@/components/AdminGuard";
 import { EmptyState, PageTitle } from "@/components/AppShell";
@@ -38,40 +38,13 @@ function AdminAssiduidade() {
   const [dias, setDias] = useState<number>(30);
   const desde = diasAtrasISO(dias);
 
-  const { data: reservas = [], isLoading } = useQuery({
-    queryKey: ["assiduidade", dias],
-    queryFn: () => fetchAssiduidade(desde),
+  const { data: aulas = [], isLoading } = useQuery({
+    queryKey: ["indicadores-aulas", dias],
+    queryFn: () => fetchIndicadoresAulas(desde),
   });
 
-  const confirmadas = reservas.filter((r) => r.status === "confirmada" && !r.horarios?.cancelada);
-  const presentes = confirmadas.filter((r) => r.presenca === "presente").length;
-  const faltas = confirmadas.filter((r) => r.presenca === "falta").length;
-  const avaliadas = presentes + faltas;
-  const frequencia = avaliadas > 0 ? Math.round((presentes / avaliadas) * 100) : 0;
-  const canceladas = reservas.filter((r) => r.status === "cancelada").length;
-
-  const porModalidade = new Map<string, number>();
-  const porHora = new Map<string, number>();
-  const porAula = new Map<string, { usados: number; limite: number }>();
-  for (const r of confirmadas) {
-    const h = r.horarios;
-    if (!h) continue;
-    const mod = h.modalidades?.nome ?? "Aula";
-    porModalidade.set(mod, (porModalidade.get(mod) ?? 0) + 1);
-    const hora = String(h.horario).slice(0, 5);
-    porHora.set(hora, (porHora.get(hora) ?? 0) + 1);
-    const atual = porAula.get(r.horario_id) ?? { usados: 0, limite: h.limite_vagas || 0 };
-    atual.usados += 1;
-    porAula.set(r.horario_id, atual);
-  }
-
-  const ocupacoes = [...porAula.values()].filter((a) => a.limite > 0);
-  const ocupacaoMedia =
-    ocupacoes.length > 0
-      ? Math.round(
-          (ocupacoes.reduce((acc, a) => acc + a.usados / a.limite, 0) / ocupacoes.length) * 100,
-        )
-      : 0;
+  const { presentes, faltas, canceladas, confirmadas, frequencia, ocupacaoMedia, porModalidade, porHora } =
+    resumirIndicadores(aulas);
 
   const top = (m: Map<string, number>) =>
     [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
@@ -109,7 +82,7 @@ function AdminAssiduidade() {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <Stat label="Reservas confirmadas" valor={confirmadas.length} />
+            <Stat label="Reservas confirmadas" valor={confirmadas} />
             <Stat label="Reservas canceladas" valor={canceladas} />
           </div>
 

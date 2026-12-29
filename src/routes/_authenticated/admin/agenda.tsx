@@ -42,7 +42,7 @@ function AdminAgenda() {
       marcarPresenca(id, valor),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["reservas-detalhadas"] });
-      qc.invalidateQueries({ queryKey: ["assiduidade"] });
+      qc.invalidateQueries({ queryKey: ["indicadores-aulas"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });

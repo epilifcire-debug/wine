@@ -15,8 +15,8 @@ import {
 } from "lucide-react";
 import {
   diasAtrasISO,
-  fetchAssiduidade,
-  fetchDemandaListaEspera,
+  fetchIndicadoresAulas,
+  resumirIndicadores,
   fetchHorarios,
   fetchOcupacao,
   fetchPlanos,
@@ -76,13 +76,9 @@ function AdminDashboard() {
 
   const { data: horarios = [] } = useQuery({ queryKey: qk.horarios, queryFn: () => fetchHorarios(true) });
   const { data: ocupacao } = useQuery({ queryKey: ["ocupacao"], queryFn: fetchOcupacao });
-  const { data: reservas = [] } = useQuery({
-    queryKey: ["assiduidade", 30],
-    queryFn: () => fetchAssiduidade(diasAtrasISO(30)),
-  });
-  const { data: demandaFila = [] } = useQuery({
-    queryKey: ["demanda-lista-espera", 30],
-    queryFn: () => fetchDemandaListaEspera(diasAtrasISO(30)),
+  const { data: aulas30 = [] } = useQuery({
+    queryKey: ["indicadores-aulas", 30],
+    queryFn: () => fetchIndicadoresAulas(diasAtrasISO(30)),
   });
 
   // Fichas inativas ficam fora de todos os indicadores (só aparecem na aba Inativos).
@@ -107,39 +103,9 @@ function AdminDashboard() {
   const nomePlano = new Map((planos as any[]).map((p) => [p.id, p.nome]));
   porPlano.set("sem-plano", semPlano);
 
-  // Assiduidade dos últimos 30 dias.
-  const confirmadas = reservas.filter((r) => r.status === "confirmada" && !r.horarios?.cancelada);
-  const presentes = confirmadas.filter((r) => r.presenca === "presente").length;
-  const faltas = confirmadas.filter((r) => r.presenca === "falta").length;
-  const frequencia = presentes + faltas > 0 ? Math.round((presentes / (presentes + faltas)) * 100) : 0;
-  const porAula = new Map<string, { usados: number; limite: number }>();
-  for (const r of confirmadas) {
-    const h = r.horarios;
-    if (!h?.limite_vagas) continue;
-    const at = porAula.get(r.horario_id) ?? { usados: 0, limite: h.limite_vagas };
-    at.usados += 1;
-    porAula.set(r.horario_id, at);
-  }
-  const aulas = [...porAula.values()];
-  const ocupacaoMedia =
-    aulas.length > 0
-      ? Math.round((aulas.reduce((acc, a) => acc + a.usados / a.limite, 0) / aulas.length) * 100)
-      : 0;
-
-  const modalidadesProcuradas = new Map<string, number>();
-  const horariosProcurados = new Map<string, number>();
-  for (const r of confirmadas) {
-    const modalidade = r.horarios?.modalidades?.nome ?? "Aula";
-    const horario = r.horarios?.horario?.slice(0, 5) ?? "—";
-    modalidadesProcuradas.set(modalidade, (modalidadesProcuradas.get(modalidade) ?? 0) + 1);
-    horariosProcurados.set(horario, (horariosProcurados.get(horario) ?? 0) + 1);
-  }
-  for (const entrada of demandaFila) {
-    const modalidade = entrada.horarios?.modalidades?.nome ?? "Aula";
-    const horario = entrada.horarios?.horario?.slice(0, 5) ?? "—";
-    modalidadesProcuradas.set(modalidade, (modalidadesProcuradas.get(modalidade) ?? 0) + 1);
-    horariosProcurados.set(horario, (horariosProcurados.get(horario) ?? 0) + 1);
-  }
+  // Assiduidade dos últimos 30 dias, contada no banco; a procura soma reservas e fila de espera.
+  const { frequencia, faltas, ocupacaoMedia, porModalidade: modalidadesProcuradas, porHora: horariosProcurados } =
+    resumirIndicadores(aulas30, { contarFila: true });
   const topModalidades = [...modalidadesProcuradas.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
   const topHorarios = [...horariosProcurados.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
 
