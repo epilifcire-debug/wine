@@ -5,7 +5,7 @@
 //   3. as variáveis SUPABASE_* apontam para eles (nunca para o Supabase de verdade) e o Nitro sobe.
 // Ver docs/projetos/banco-shard.md.
 import { spawn } from "node:child_process";
-import { accessSync, constants, copyFileSync, chmodSync, mkdirSync, readFileSync, renameSync } from "node:fs";
+import { accessSync, constants, copyFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync } from "node:fs";
 import http from "node:http";
 import { assinar, segredoJwt } from "./server/jwt.mjs";
 import { garantirMaster, migrar } from "./server/banco.mjs";
@@ -28,15 +28,27 @@ const agora = () => Math.floor(Date.now() / 1000);
 // chave de serviço só na memória: renovada a cada subida, nunca vai para o navegador nem para o painel
 const CHAVE_SERVICO = assinar({ role: "wine_servico", iss: "wine", aud: "authenticated", iat: agora(), exp: agora() + 400 * 86400 }, JWT);
 
-// binários oficiais: rodam direto de bin/; se o deploy tirou a permissão de executar, vão para /tmp
-// (copiar sempre dobrava ~60 MB de cache de arquivo na memória do container)
+// Binários oficiais: saem de bin/ e rodam de run/ (fora do Git, mesmo disco). A Shard publica gravando por cima
+// do app ligado e não consegue trocar um executável em uso; com bin/ livre, a publicação entra inteira.
+// Mover, não copiar: a cópia dobrava ~60 MB de cache de arquivo na memória do container.
+// Sem bin/ (reinício sem publicação), vale o que já está em run/. No clone (.git) nada é movido.
 const BIN = (() => {
-  const daqui = new URL("./bin", import.meta.url).pathname;
-  try { for (const b of ["gotrue", "postgrest"]) accessSync(`${daqui}/${b}`, constants.X_OK); return daqui; } catch {}
+  const nomes = ["gotrue", "postgrest"];
+  const [bin, run, git] = ["./bin", "./run", "./.git"].map((p) => new URL(p, import.meta.url).pathname);
+  const daqui = existsSync(git) ? bin : run;
+  try {
+    if (daqui === run) {
+      mkdirSync(run, { recursive: true });
+      for (const b of nomes) if (existsSync(`${bin}/${b}`)) renameSync(`${bin}/${b}`, `${run}/${b}`);
+    }
+    for (const b of nomes) accessSync(`${daqui}/${b}`, constants.X_OK);
+    return daqui;
+  } catch (e) { console.warn(`[start] programas copiados para /tmp: ${e.message}`); }
+  // reserva: pasta sem escrita ou arquivo sem permissão de executar
   const tmp = "/tmp/wine-bin";
   mkdirSync(tmp, { recursive: true });
-  for (const b of ["gotrue", "postgrest"]) {
-    copyFileSync(`${daqui}/${b}`, `${tmp}/${b}.novo`);
+  for (const b of nomes) {
+    copyFileSync(existsSync(`${bin}/${b}`) ? `${bin}/${b}` : `${run}/${b}`, `${tmp}/${b}.novo`);
     chmodSync(`${tmp}/${b}.novo`, 0o755);
     renameSync(`${tmp}/${b}.novo`, `${tmp}/${b}`); // troca mesmo com um binário antigo ainda em uso
   }

@@ -99,7 +99,7 @@ function renderErrorPage() {
         <button type="button" onclick="location.reload()">Tentar novamente</button>
         <a href="/">Início</a>
       </div>
-      <small>v2.0.3 · by: <a href="https://www.efcsys.com" target="_blank" rel="noopener">efcsys</a></small>
+      <small>v2.0.4 · by: <a href="https://www.efcsys.com" target="_blank" rel="noopener">efcsys</a></small>
     </main>
   </body>
 </html>`;
@@ -346,7 +346,7 @@ async function gateway(req) {
 }
 var serverEntryPromise;
 async function getServerEntry() {
-	if (!serverEntryPromise) serverEntryPromise = import("./server-B8vs1BKr.mjs").then((n) => n.t).then((m) => m.default ?? m);
+	if (!serverEntryPromise) serverEntryPromise = import("./server-BRv1R9K8.mjs").then((n) => n.t).then((m) => m.default ?? m);
 	return serverEntryPromise;
 }
 async function normalizeCatastrophicSsrResponse(response) {

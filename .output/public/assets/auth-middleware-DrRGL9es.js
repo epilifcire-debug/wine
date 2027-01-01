@@ -1,0 +1,1 @@
+import{Ht as e}from"./index-aGuoTIc1.js";var t=e({type:`function`});export{t};

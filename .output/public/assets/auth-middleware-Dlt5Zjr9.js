@@ -1,1 +1,0 @@
-import{Ht as e}from"./index-HDxP2Gmx.js";var t=e({type:`function`});export{t};

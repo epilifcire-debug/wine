@@ -36,3 +36,6 @@ dist-ssr
 !.env.example
 !.env.production
 !.output/server/node_modules/
+
+# gotrue e postgrest em uso (movidos de bin/ pelo index.js)
+/run/
