@@ -1,1 +1,0 @@
-import{Gt as e,Ut as t}from"./index-Hc_cUBwu.js";function n(e){return!e||e.toLowerCase().endsWith(`@sem-email.wbc.invalid`)?null:e}var r=t({method:`POST`}).handler(e(`f54ee3924c1974c81cc40ab1a887e6032510147f94221f02b6ff831c2e5b997f`)),i=t({method:`POST`}).handler(e(`8a311daf90fef0e7f9f4f8bd90ef551ff29d50e5adcc30c7d3422021e0c5ba32`));export{n,r,i as t};

@@ -1,15 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-// Onde cada caixa termina para formar o visto (px, a partir do centro dela). Modelo: efcsys-skills/recuperar-senha.
-const VISTO = [
-  [-34, 2],
-  [-22, 13],
-  [-10, 24],
-  [6, 9],
-  [22, -6],
-  [38, -22],
-];
-
 export type EstadoOtp = "digitando" | "conferindo" | "erro" | "ok";
 
 /**
@@ -37,14 +27,13 @@ export function CodigoOtp({
   useEffect(() => {
     if (estado !== "ok") return;
     const reduzir = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const t = setTimeout(() => onFimOk?.(), reduzir ? 0 : 1650);
+    const t = setTimeout(() => onFimOk?.(), reduzir ? 0 : 1850);
     return () => clearTimeout(t);
   }, [estado]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (estado === "erro") input.current?.focus();
   }, [estado]);
 
-  const largura = typeof window !== "undefined" && window.innerWidth <= 360 ? 46 : 52; // caixa + espaço, igual ao CSS
   return (
     <div
       className={`otp${entrando && estado === "digitando" ? " otp--entrada" : ""} otp--${estado}`}
@@ -61,14 +50,12 @@ export function CodigoOtp({
         disabled={estado === "conferindo" || estado === "ok"}
         onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
       />
-      {VISTO.map(([x, y], i) => (
+      {Array.from({ length: 6 }, (_, i) => (
         <div
           key={i}
           aria-hidden="true"
           className={`otp-caixa${estado === "digitando" && i === Math.min(valor.length, 5) ? " ativa" : ""}`}
-          style={
-            { "--i": i, "--dx": `${x - (i - 2.5) * largura}px`, "--dy": `${y}px` } as CSSProperties
-          }
+          style={{ "--i": i } as CSSProperties}
         >
           {valor[i] ? (
             <span key={valor[i] + i} className="otp-digito">
@@ -77,9 +64,6 @@ export function CodigoOtp({
           ) : null}
         </div>
       ))}
-      <svg className="otp-visto" viewBox="0 0 92 64" aria-hidden="true">
-        <path d="M12 34 L36 56 L84 10" />
-      </svg>
     </div>
   );
 }
